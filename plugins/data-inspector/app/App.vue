@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { SavedQueryScope } from '@devframes/plugin-data-inspector/engine'
+import type { LegacyQueriesMode, SavedQueryScope } from '@devframes/plugin-data-inspector/engine'
 import { provideColorScheme } from '@antfu/design/composables/colorScheme'
 import { Resizable, ResizableHandle, ResizablePanel } from '@ui-sdk/vue/resizable'
 import { onMounted, provide } from 'vue'
@@ -9,6 +9,7 @@ import DataSourcePanel from './components/DataSourcePanel.vue'
 import QueryPanel from './components/QueryPanel.vue'
 import ResultViewer from './components/ResultViewer.vue'
 import SavedQueriesPanel from './components/SavedQueriesPanel.vue'
+import { useLegacyQueries } from './composables/legacy-queries'
 import { backend, connect, connection, onDockActivation } from './composables/rpc'
 import { useSavedQueries } from './composables/saved'
 import { colorScheme } from './composables/scheme'
@@ -16,6 +17,7 @@ import { useWorkbench, workbenchKey } from './composables/workbench'
 
 const wb = useWorkbench()
 const savedApi = useSavedQueries()
+const legacyApi = useLegacyQueries()
 
 provide(workbenchKey, wb)
 provideColorScheme(() => colorScheme.value)
@@ -27,6 +29,7 @@ onMounted(async () => {
   await Promise.all([
     wb.loadSources(),
     savedApi.refresh(),
+    legacyApi.refresh(),
   ])
   backend().onSourcesChanged(() => void wb.loadSources())
   backend().onDataChanged(sourceId => wb.handleDataChanged(sourceId))
@@ -43,6 +46,14 @@ function saveCurrent(input: { title?: string, description?: string, scope: Saved
     excludeUnderscoreProps: wb.settings.excludeUnderscoreProps || undefined,
     excludeDollarProps: wb.settings.excludeDollarProps || undefined,
   })
+}
+
+// Resolving legacy records either lands them in the project store (refresh the
+// list) or drops them; both leave the report smaller.
+async function resolveLegacy(input: { ids: string[], mode: LegacyQueriesMode }): Promise<void> {
+  await legacyApi.resolve(input.ids, input.mode)
+  if (input.mode === 'claim')
+    await savedApi.refresh()
 }
 </script>
 
@@ -63,10 +74,12 @@ function saveCurrent(input: { title?: string, description?: string, scope: Saved
                   :current-query="wb.query.value"
                   :current-filters="wb.settings"
                   :readonly="connection.mode === 'static'"
+                  :legacy="legacyApi.report.value.records"
                   class="px3 py2"
                   @load="wb.applyRecipe($event)"
                   @remove="savedApi.remove($event)"
                   @save="saveCurrent"
+                  @legacy-resolve="resolveLegacy"
                 />
               </div>
             </div>
