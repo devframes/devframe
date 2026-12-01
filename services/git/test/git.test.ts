@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { createHostContext } from 'devframe/node'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createGitService } from '../src/index'
-import { createEditedRepo, createPathRepo, createTempDir, createTempRepo } from './_repo'
+import { createEditedRepo, createPathRepo, createSharedWorktreeRepo, createTempDir, createTempRepo } from './_repo'
 
 const cleanups: (() => void)[] = []
 const readmes: [string, string][] = [
@@ -357,6 +357,19 @@ describe('@devframes/service-git', () => {
     finally {
       vi.unstubAllEnvs()
     }
+  })
+
+  it('uses the selected Git directory when two indexes share a worktree', async () => {
+    const repo = createSharedWorktreeRepo()
+    cleanups.push(repo.cleanup)
+    const inner = await createGit(join(repo.dir, 'packages/app'))
+    const outer = await createGit(repo.dir)
+    const paths = ['README.md']
+    const log = await inner.log({ paths })
+    expect(log.commits.map(c => c.subject)).toEqual(['inner README'])
+    expect((await inner.stage({ paths })).staged.map(f => f.path)).toEqual(paths)
+    expect((await outer.status()).staged).toEqual([])
+    expect((await inner.unstage({ paths })).staged).toEqual([])
   })
 
   it('preserves relative diff headers for an absolute package file', async () => {

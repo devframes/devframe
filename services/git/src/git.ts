@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import { execFile } from 'node:child_process'
 import { isAbsolute, sep } from 'node:path'
 import process from 'node:process'
@@ -40,48 +41,66 @@ function needsOriginalCwd(): boolean {
   }) || !!process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES || !!process.env.GIT_CONFIG_PARAMETERS
 }
 
-/** Run each list from its natural base. Git resolves dot segments in the literal filenames. */
-export async function fileSelection(cwd: string, root: string, paths: string[]) {
+interface FileSelection {
+  cwd: string
+  paths: string[]
+  rootDiff: boolean
+  gitDir?: string
+}
+
+/** Select the same repository and preserve Git's native interpretation of literal file paths. */
+export async function fileSelection(cwd: string, root: string, paths: string[]): Promise<FileSelection> {
   if (!paths.length || cwd === root)
     return { cwd, paths, rootDiff: false }
   const rootCount = paths.filter(isRootPath).length
   if (!rootCount)
     return { cwd, paths, rootDiff: false }
   const cwdCount = paths.filter(path => CWD_RELATIVE.test(path)).length
-  const fromRoot = rootCount > cwdCount && !needsOriginalCwd()
-  if (fromRoot && !cwdCount)
-    return { cwd: root, paths, rootDiff: true }
-
-  // Translate only paths from the other base. Git supplies its own worktree prefix even for a symlinked cwd.
-  const { stdout } = await runGit(cwd, [
-    'rev-parse',
-    fromRoot ? '--show-prefix' : '--show-cdup',
-  ])
-  const prefix = stdout.replace(/\n$/, '')
-  const selected = paths.map((path) => {
-    const rebase = fromRoot
-      ? CWD_RELATIVE.test(path)
-      : isRootPath(path)
-    return rebase
-      ? prefix + path
-      : path
-  })
+  let fromRoot = !needsOriginalCwd()
+  let selected = paths
+  if (cwdCount || !fromRoot) {
+    // --show-cdup contains only ../ components. The worktree prefix can itself contain newlines.
+    const { stdout } = await runGit(cwd, ['rev-parse', '--show-cdup', '--show-prefix'])
+    const end = stdout.indexOf('\n')
+    const toRoot = stdout.slice(0, end)
+    const toCwd = stdout.slice(end + 1, -1)
+    fromRoot = fromRoot && cwdCount * Buffer.byteLength(toCwd) < rootCount * Buffer.byteLength(toRoot)
+    selected = paths.map((path) => {
+      if (fromRoot) {
+        return CWD_RELATIVE.test(path)
+          ? toCwd + path
+          : path
+      }
+      return isRootPath(path)
+        ? toRoot + path
+        : path
+    })
+  }
+  if (!fromRoot)
+    return { cwd, paths: selected, rootDiff: true }
+  // Two Git directories can share one working tree. Use the Git directory discovered by the service.
+  const { stdout } = await runGit(cwd, ['rev-parse', '--absolute-git-dir'])
   return {
-    cwd: fromRoot ? root : cwd,
+    cwd: root,
     paths: selected,
     rootDiff: true,
+    gitDir: stdout.replace(/\n$/, ''),
   }
 }
 
-export function fileArgs(command: string[], paths: string[]): string[] {
-  return paths.length
-    ? [
-        '--literal-pathspecs',
-        ...command,
-        '--',
-        ...paths,
-      ]
-    : command
+export function fileArgs(command: string[], selection: FileSelection): string[] {
+  if (!selection.paths.length)
+    return command
+  const repo = selection.gitDir
+    ? [`--git-dir=${selection.gitDir}`, `--work-tree=${selection.cwd}`]
+    : []
+  return [
+    '--literal-pathspecs',
+    ...repo,
+    ...command,
+    '--',
+    ...selection.paths,
+  ]
 }
 
 export interface GitRunResult {

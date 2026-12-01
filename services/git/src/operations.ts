@@ -393,7 +393,7 @@ export function createGitOps(cwd: string): GitServiceApi {
     const root = await resolveRoot()
     if (root && paths.length > 0) {
       const selection = await fileSelection(cwd, root, paths)
-      await runGit(selection.cwd, fileArgs(command, selection.paths))
+      await runGit(selection.cwd, fileArgs(command, selection))
     }
     return status()
   }
@@ -521,7 +521,7 @@ export function createGitOps(cwd: string): GitServiceApi {
       }
       const paths = (args.paths ?? []).filter(Boolean)
       const selection = await fileSelection(cwd, root, paths)
-      const raw = await tryGit(selection.cwd, fileArgs(command, selection.paths))
+      const raw = await tryGit(selection.cwd, fileArgs(command, selection))
       const commits = raw
         ? parseLog(raw)
         : []
@@ -608,7 +608,7 @@ export function createGitOps(cwd: string): GitServiceApi {
         : [])
       if (selection.rootDiff)
         base.push('--no-relative')
-      const summary = fileArgs([...base, '--numstat'], selection.paths)
+      const summary = fileArgs([...base, '--numstat'], selection)
       const numstatRaw = await tryGit(selection.cwd, summary)
       const files = numstatRaw
         ? parseNumstat(numstatRaw)
@@ -617,7 +617,7 @@ export function createGitOps(cwd: string): GitServiceApi {
       let patch: string | null = null
       let truncated = false
       if (path) {
-        const { stdout } = await runGit(selection.cwd, fileArgs(base, selection.paths))
+        const { stdout } = await runGit(selection.cwd, fileArgs(base, selection))
         ;({ patch, truncated } = clipPatch(stdout))
       }
 

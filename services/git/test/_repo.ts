@@ -144,6 +144,21 @@ export function createEditedRepo(files: [string, string][], relativeDiff = false
   return repo
 }
 
+/** Both Git directories inspect the outer worktree but have distinct history and indexes. */
+export function createSharedWorktreeRepo(): TempRepo {
+  const repo = createEditedRepo([
+    ['README.md', 'outer'],
+  ])
+  const nested = join(repo.dir, 'packages/app')
+  mkdirSync(nested, { recursive: true })
+  git(nested, ['init', '-b', 'inner'])
+  git(nested, ['config', 'core.worktree', repo.dir])
+  git(nested, ['add', '--', '../../README.md'])
+  git(nested, ['commit', '-m', 'inner README'])
+  write(repo.dir, 'README.md', 'inner change\n')
+  return repo
+}
+
 /** Create an empty (non-git) temp directory. */
 export function createTempDir(): TempRepo {
   const dir = mkdtempSync(join(tmpdir(), 'devframe-git-bare-'))
