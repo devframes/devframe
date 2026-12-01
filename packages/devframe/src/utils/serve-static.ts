@@ -22,6 +22,12 @@ export interface ServeStaticOptions {
   indexNames?: string[]
   /** SPA fallback to `indexNames[0]` on miss. Default: `true`. */
   single?: boolean
+  /**
+   * Project directory used to pick the package manager named in the
+   * remote-assets install hint. It does not change file resolution.
+   * Default: `process.cwd()`.
+   */
+  cwd?: string
 }
 
 interface ResolvedFile {
@@ -171,12 +177,14 @@ function applyStaticHeadersToNode(res: ServerResponse, file: ResolvedFile): void
 interface NormalizedOptions {
   indexNames: string[]
   single: boolean
+  cwd?: string
 }
 
 function normalizeOptions(options: ServeStaticOptions | undefined): NormalizedOptions {
   return {
     indexNames: options?.indexNames ?? ['index.html'],
     single: options?.single ?? true,
+    cwd: options?.cwd,
   }
 }
 
@@ -185,7 +193,7 @@ function normalizeOptions(options: ServeStaticOptions | undefined): NormalizedOp
  * `Response` on a hit, a 404 on a miss, or a 502 (styled error page for HTML
  * navigations) on provider failure, shared between the h3 and connect flavors.
  */
-async function remoteResponse(store: RemoteAssetsStore, urlPath: string, accept: string | null | undefined): Promise<Response> {
+async function remoteResponse(store: RemoteAssetsStore, urlPath: string, accept: string | null | undefined, cwd?: string): Promise<Response> {
   try {
     return (await store.serve(urlPath)) ?? new Response(null, { status: 404 })
   }
@@ -194,7 +202,7 @@ async function remoteResponse(store: RemoteAssetsStore, urlPath: string, accept:
       const reason = error instanceof Error
         ? error.message
         : String(error)
-      const installCommand = await resolveInstallCommandLine(`${store.assets.package}@${store.assets.version}`)
+      const installCommand = await resolveInstallCommandLine(`${store.assets.package}@${store.assets.version}`, cwd)
       return new Response(
         remoteErrorPage(store.assets.package, store.assets.version, reason, installCommand),
         {
@@ -207,7 +215,7 @@ async function remoteResponse(store: RemoteAssetsStore, urlPath: string, accept:
   }
 }
 
-function serveRemoteAssetsHandler(store: RemoteAssetsStore): EventHandler {
+function serveRemoteAssetsHandler(store: RemoteAssetsStore, cwd?: string): EventHandler {
   return defineHandler(async (event) => {
     const method = event.req.method
     if (method !== 'GET' && method !== 'HEAD') {
@@ -215,7 +223,7 @@ function serveRemoteAssetsHandler(store: RemoteAssetsStore): EventHandler {
       event.res.headers.set('Allow', 'GET, HEAD')
       return ''
     }
-    const res = await remoteResponse(store, event.url.pathname, event.req.headers.get('accept'))
+    const res = await remoteResponse(store, event.url.pathname, event.req.headers.get('accept'), cwd)
     event.res.status = res.status
     res.headers.forEach((v, k) => event.res.headers.set(k, v))
     if (method === 'HEAD') {
@@ -242,7 +250,7 @@ export function serveStaticHandler(
   options?: ServeStaticOptions,
 ): EventHandler {
   if (typeof source !== 'string')
-    return serveRemoteAssetsHandler(source)
+    return serveRemoteAssetsHandler(source, options?.cwd)
   const absDir = resolve(source)
   const opts = normalizeOptions(options)
   // Canonicalize the served root once; the containment check compares every
@@ -320,7 +328,7 @@ export function serveStaticNodeMiddleware(
       const url = req.url ?? '/'
 
       if (absDir === undefined) {
-        const response = await remoteResponse(source as RemoteAssetsStore, url, req.headers.accept)
+        const response = await remoteResponse(source as RemoteAssetsStore, url, req.headers.accept, opts.cwd)
         if (response.status === 404 && next) {
           next()
           return
