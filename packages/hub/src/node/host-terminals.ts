@@ -343,7 +343,7 @@ export class DevframeTerminalsHost implements DevframeTerminalsHostType {
       })
 
       const settle = (exitCode: number | undefined) => {
-        if (settled || currentRun !== runId)
+        if (settled)
           return
         settled = true
         resolveOutput({
@@ -354,19 +354,15 @@ export class DevframeTerminalsHost implements DevframeTerminalsHostType {
       }
 
       cp.process?.stdout?.on('data', (chunk: Buffer | string) => {
-        if (currentRun !== runId)
-          return
         const text = chunk.toString()
         stdoutChunks.push(text)
-        if (!state.streamClosed)
+        if (!state.streamClosed && currentRun === runId)
           state.controller?.enqueue(text)
       })
       cp.process?.stderr?.on('data', (chunk: Buffer | string) => {
-        if (currentRun !== runId)
-          return
         const text = chunk.toString()
         stderrChunks.push(text)
-        if (!state.streamClosed)
+        if (!state.streamClosed && currentRun === runId)
           state.controller?.enqueue(text)
       })
       cp.process?.once('error', (error) => {
@@ -419,7 +415,8 @@ export class DevframeTerminalsHost implements DevframeTerminalsHostType {
     const restart = async () => {
       if (state.streamClosed)
         throw diagnostics.DF8206({ id: terminal.id })
-      // Wait for the old tree to go away so the new run can reclaim its ports.
+      // Keep the old run from closing the stream while its process tree stops.
+      runId++
       await killRun(cp)
       cp = createChildProcess()
       markStatus('running')
