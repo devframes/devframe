@@ -36,25 +36,44 @@ const TERMINAL_BUFFER_LIMIT = 1000
 /** TERM handed to spawned PTYs; also used to reject fallback process labels. */
 const PTY_TERM_NAME = 'xterm-256color'
 
-/**
- * Kill a `startChildProcess()` run together with everything it spawned.
- *
- * On Windows, tinyexec runs anything that isn't a `.exe`/`.com` - including
- * the `node_modules/.bin/*.cmd` shims package managers generate - through
- * `cmd.exe /d /s /c`, so the pid held here is the wrapper's. Killing a process
- * on Windows doesn't reach its descendants, so `cp.kill()` alone would leave
- * the real program running (and holding its ports). `taskkill /T /F` ends the
- * whole tree; `cp.kill()` stays the fallback and the POSIX path.
- */
+function processTree(pid: number, psOutput: string): number[] {
+  const children = new Map<number, number[]>()
+  for (const [, childPid, parentPid] of psOutput.matchAll(/^\s*(\d+)\s+(\d+)$/gm)) {
+    const parent = Number(parentPid)
+    if (!children.has(parent))
+      children.set(parent, [])
+    children.get(parent)!.push(Number(childPid))
+  }
+  const tree = new Set([pid])
+  for (const parent of tree) {
+    for (const child of children.get(parent) ?? [])
+      tree.add(child)
+  }
+  return [...tree]
+}
+
+// On Windows, tinyexec runs non-.exe/.com commands such as node_modules/.bin/*.cmd
+// through cmd.exe /d /s /c. Killing that shell PID leaves the real program running.
+// taskkill stops the whole tree. On POSIX, use ps to stop children before their parents.
 async function killProcessTree(cp: TinyExecResult): Promise<void> {
   const child = cp.process
   const pid = child?.pid
-  if (process.platform !== 'win32' || !child || pid === undefined || child.exitCode !== null || child.signalCode !== null) {
+  if (!child || pid === undefined || child.exitCode !== null || child.signalCode !== null) {
     cp.kill()
     return
   }
   const { exec } = await import('tinyexec')
   try {
+    if (process.platform !== 'win32') {
+      const { stdout } = await exec('ps', ['-A', '-o', 'pid=,ppid='], { throwOnError: true })
+      for (const target of processTree(pid, stdout).reverse()) {
+        try {
+          process.kill(target, 'SIGTERM')
+        }
+        catch {}
+      }
+      return
+    }
     const { exitCode } = await exec('taskkill', [
       '/pid',
       String(pid),

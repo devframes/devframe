@@ -309,6 +309,34 @@ describe('devframeTerminalHost stream lifecycle', () => {
     expect(result.exitCode).toBe(0)
   })
 
+  it.skipIf(process.platform === 'win32')('terminates the subprocess started by a running command', async () => {
+    const { host } = createTerminalHost()
+    const session = await host.startChildProcess({
+      command: NODE,
+      args: ['-e', `require('node:child_process').spawn(process.execPath, ['-e', 'process.stdout.write(String(process.pid)); setInterval(() => {}, 1000)'], { stdio: 'inherit' })`],
+    }, { id: 'tree', title: 'Tree' })
+    const result = session.getResult()
+    let pid = 0
+    try {
+      await waitUntil(() => {
+        pid = Number(session.buffer?.join('').trim())
+        expect(pid).toBeGreaterThan(0)
+      }, 5000)
+      await session.terminate()
+      await waitUntil(() => expect(() => process.kill(pid, 0)).toThrow(), 5000)
+      expect((await result).exitCode).toBeUndefined()
+      expect(result.killed).toBe(true)
+    }
+    finally {
+      if (pid > 0) {
+        try {
+          process.kill(pid)
+        }
+        catch {}
+      }
+    }
+  })
+
   it('getResult() tracks the new run after restart()', async () => {
     const { host } = createTerminalHost()
 
