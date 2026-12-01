@@ -19,35 +19,69 @@ function isRootPath(path: string): boolean {
   return !!path && !CWD_RELATIVE.test(path) && !isAbsolute(path)
 }
 
-/** Keep Git in the service cwd so relative Git settings still identify the same worktree and index. */
-export function fileArgs(cwd: string, root: string, command: string[], paths: string[]): string[] {
-  if (paths.length === 0)
-    return command
-  if (cwd === root || !paths.some(isRootPath)) {
-    return [
-      '--literal-pathspecs',
-      ...command,
-      '--',
-      ...paths,
-    ]
-  }
+// Git resolves these paths against the directory where its process starts.
+const GIT_PATH_SETTINGS = [
+  'GIT_DIR',
+  'GIT_WORK_TREE',
+  'GIT_INDEX_FILE',
+  'GIT_COMMON_DIR',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_GRAFT_FILE',
+  'GIT_SHALLOW_FILE',
+  'GIT_CONFIG',
+  'GIT_CONFIG_GLOBAL',
+  'GIT_CONFIG_SYSTEM',
+]
 
-  // The top flag anchors only repo-relative names. Git still receives a single list of literal paths.
-  const pathspecs = paths.map(path => isRootPath(path)
-    ? `:(top)${path}`
-    : path)
-  // diff.relative can hide a selected root file outside the service directory.
-  const options = command[0] === 'diff'
-    ? ['--no-relative']
-    : []
-  return [
-    '--no-literal-pathspecs',
-    '--noglob-pathspecs',
-    ...command,
-    ...options,
-    '--',
-    ...pathspecs,
-  ]
+function needsOriginalCwd(): boolean {
+  return GIT_PATH_SETTINGS.some((key) => {
+    const value = process.env[key]
+    return value && !isAbsolute(value)
+  }) || !!process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES || !!process.env.GIT_CONFIG_PARAMETERS
+}
+
+/** Run each list from its natural base. Git resolves dot segments in the literal filenames. */
+export async function fileSelection(cwd: string, root: string, paths: string[]) {
+  if (!paths.length || cwd === root)
+    return { cwd, paths, rootDiff: false }
+  const rootCount = paths.filter(isRootPath).length
+  if (!rootCount)
+    return { cwd, paths, rootDiff: false }
+  const cwdCount = paths.filter(path => CWD_RELATIVE.test(path)).length
+  const fromRoot = rootCount > cwdCount && !needsOriginalCwd()
+  if (fromRoot && !cwdCount)
+    return { cwd: root, paths, rootDiff: true }
+
+  // Translate only paths from the other base. Git supplies its own worktree prefix even for a symlinked cwd.
+  const { stdout } = await runGit(cwd, [
+    'rev-parse',
+    fromRoot ? '--show-prefix' : '--show-cdup',
+  ])
+  const prefix = stdout.replace(/\n$/, '')
+  const selected = paths.map((path) => {
+    const rebase = fromRoot
+      ? CWD_RELATIVE.test(path)
+      : isRootPath(path)
+    return rebase
+      ? prefix + path
+      : path
+  })
+  return {
+    cwd: fromRoot ? root : cwd,
+    paths: selected,
+    rootDiff: true,
+  }
+}
+
+export function fileArgs(command: string[], paths: string[]): string[] {
+  return paths.length
+    ? [
+        '--literal-pathspecs',
+        ...command,
+        '--',
+        ...paths,
+      ]
+    : command
 }
 
 export interface GitRunResult {
@@ -61,7 +95,7 @@ export interface GitRunResult {
  */
 export async function runGit(cwd: string, args: string[]): Promise<GitRunResult> {
   // Inherited glob and case-folding modes conflict with the service's exact file selections.
-  const selectingFiles = args[0] === '--literal-pathspecs' || args[0] === '--no-literal-pathspecs'
+  const selectingFiles = args[0] === '--literal-pathspecs'
   const { stdout, stderr } = await execFileAsync('git', args, {
     cwd,
     maxBuffer: MAX_BUFFER,

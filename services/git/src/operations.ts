@@ -15,6 +15,7 @@ import type {
 } from './types'
 import {
   fileArgs,
+  fileSelection,
   gitErrorMessage,
   isSafeRevision,
   RECORD,
@@ -390,8 +391,10 @@ export function createGitOps(cwd: string): GitServiceApi {
 
   async function updateIndex(command: string[], paths: string[]): Promise<GitStatus> {
     const root = await resolveRoot()
-    if (root && paths.length > 0)
-      await runGit(cwd, fileArgs(cwd, root, command, paths))
+    if (root && paths.length > 0) {
+      const selection = await fileSelection(cwd, root, paths)
+      await runGit(selection.cwd, fileArgs(command, selection.paths))
+    }
     return status()
   }
 
@@ -517,7 +520,8 @@ export function createGitOps(cwd: string): GitServiceApi {
         command.push('--end-of-options', ref)
       }
       const paths = (args.paths ?? []).filter(Boolean)
-      const raw = await tryGit(cwd, fileArgs(cwd, root, command, paths))
+      const selection = await fileSelection(cwd, root, paths)
+      const raw = await tryGit(selection.cwd, fileArgs(command, selection.paths))
       const commits = raw
         ? parseLog(raw)
         : []
@@ -599,11 +603,13 @@ export function createGitOps(cwd: string): GitServiceApi {
       const base = staged
         ? ['diff', '--cached']
         : ['diff']
-      const paths = path
+      const selection = await fileSelection(cwd, root, path
         ? [path]
-        : []
-      const summary = fileArgs(cwd, root, [...base, '--numstat'], paths)
-      const numstatRaw = await tryGit(cwd, summary)
+        : [])
+      if (selection.rootDiff)
+        base.push('--no-relative')
+      const summary = fileArgs([...base, '--numstat'], selection.paths)
+      const numstatRaw = await tryGit(selection.cwd, summary)
       const files = numstatRaw
         ? parseNumstat(numstatRaw)
         : []
@@ -611,7 +617,7 @@ export function createGitOps(cwd: string): GitServiceApi {
       let patch: string | null = null
       let truncated = false
       if (path) {
-        const { stdout } = await runGit(cwd, fileArgs(cwd, root, base, paths))
+        const { stdout } = await runGit(selection.cwd, fileArgs(base, selection.paths))
         ;({ patch, truncated } = clipPatch(stdout))
       }
 

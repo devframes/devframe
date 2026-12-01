@@ -270,6 +270,12 @@ describe('@devframes/service-git', () => {
       expect(diff.files.map(f => f.path)).toEqual([file])
       expect(diff.patch).toContain(`+${location} edited`)
     }
+    const packagePath = 'packages//app/./README.md'
+    expect((await git.diff({ path: packagePath, staged: true })).patch).toContain('+package edited')
+    const remaining = await git.unstage({
+      paths: [packagePath],
+    })
+    expect(remaining.staged.map(f => f.path)).toEqual([root.file])
   })
 
   it('stages and unstages root and explicit package paths in the same request', async () => {
