@@ -121,10 +121,14 @@ export function createPathRepo(): TempRepo {
 }
 
 /** Give each file its own commit and a distinguishable working-tree edit. */
-export function createEditedRepo(files: [string, string][]): TempRepo {
+export function createEditedRepo(files: [string, string][], relativeDiff = false): TempRepo {
   const repo = createTempDir()
   git(repo.dir, ['init', '-b', 'main'])
-  git(repo.dir, ['config', 'diff.relative', 'false'])
+  git(repo.dir, [
+    'config',
+    'diff.relative',
+    String(relativeDiff),
+  ])
   for (const [file, label] of files) {
     mkdirSync(dirname(join(repo.dir, file)), { recursive: true })
     write(repo.dir, file, `${label} committed\n`)

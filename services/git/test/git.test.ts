@@ -3,7 +3,7 @@ import type { GitServiceApi } from '../src/index'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHostContext } from 'devframe/node'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createGitService } from '../src/index'
 import { createEditedRepo, createPathRepo, createTempDir, createTempRepo } from './_repo'
 
@@ -324,6 +324,47 @@ describe('@devframes/service-git', () => {
       paths: [route, space],
     })
     expect(remaining.staged.map(f => f.path)).toEqual(['pages/i.tsx'])
+  })
+
+  it('keeps relative Git settings bound to the service cwd', async () => {
+    const repo = createEditedRepo(readmes)
+    cleanups.push(repo.cleanup)
+    const cwd = join(repo.dir, 'packages/app')
+    vi.stubEnv('GIT_DIR', '../../.git')
+    vi.stubEnv('GIT_WORK_TREE', '../..')
+    try {
+      const git = await createGit(cwd)
+      const path = 'README.md'
+      expect((await git.diff({ path })).patch).toContain('+root edited')
+      const staged = await git.stage({
+        paths: [path],
+      })
+      expect(staged.staged.map(f => f.path)).toEqual([path])
+      const log = await git.log({
+        paths: [path],
+      })
+      expect(log.commits.map(c => c.subject)).toEqual(['add root'])
+      expect((await git.unstage({
+        paths: [path],
+      })).staged).toEqual([])
+    }
+    finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('preserves relative diff headers for an absolute package file', async () => {
+    const repo = createEditedRepo(readmes, true)
+    cleanups.push(repo.cleanup)
+    const cwd = join(repo.dir, 'packages/app')
+    const git = await createGit(cwd)
+    const path = join(cwd, 'README.md')
+    const header = 'diff --git a/README.md b/README.md'
+    expect((await git.diff({ path })).patch?.split('\n')[0]).toBe(header)
+    await git.stage({
+      paths: [path],
+    })
+    expect((await git.diff({ path, staged: true })).patch?.split('\n')[0]).toBe(header)
   })
 
   it('rejects an empty commit message', async () => {

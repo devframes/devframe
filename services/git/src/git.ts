@@ -15,39 +15,39 @@ const CWD_RELATIVE = sep === '\\'
   ? /^\.{1,2}(?:[/\\]|$)/
   : /^\.{1,2}(?:\/|$)/
 
-/** Keep whole status lists and whole cwd-relative lists in their original spelling. */
-export function fileCommand(cwd: string, root: string, command: string[], paths: string[]) {
-  if (paths.length === 0)
-    return { cwd, args: command }
-  const fromCwd = cwd !== root && paths.some(path => CWD_RELATIVE.test(path))
-  if (!fromCwd || paths.every(path => CWD_RELATIVE.test(path) || isAbsolute(path))) {
-    return {
-      cwd: fromCwd ? cwd : root,
-      args: [
-        '--literal-pathspecs',
-        ...command,
-        '--',
-        ...paths,
-      ],
-    }
-  }
+function isRootPath(path: string): boolean {
+  return !!path && !CWD_RELATIVE.test(path) && !isAbsolute(path)
+}
 
-  // In a mixed request only root-relative names need an anchor. Keep cwd-relative names verbatim.
-  const pathspecs = paths.map((path) => {
-    if (!path || CWD_RELATIVE.test(path) || isAbsolute(path))
-      return path
-    return `:(top)${path}`
-  })
-  return {
-    cwd,
-    args: [
-      '--no-literal-pathspecs',
-      '--noglob-pathspecs',
+/** Keep Git in the service cwd so relative Git settings still identify the same worktree and index. */
+export function fileArgs(cwd: string, root: string, command: string[], paths: string[]): string[] {
+  if (paths.length === 0)
+    return command
+  if (cwd === root || !paths.some(isRootPath)) {
+    return [
+      '--literal-pathspecs',
       ...command,
       '--',
-      ...pathspecs,
-    ],
+      ...paths,
+    ]
   }
+
+  // The top flag anchors only repo-relative names. Git still receives a single list of literal paths.
+  const pathspecs = paths.map(path => isRootPath(path)
+    ? `:(top)${path}`
+    : path)
+  // diff.relative can hide a selected root file outside the service directory.
+  const options = command[0] === 'diff'
+    ? ['--no-relative']
+    : []
+  return [
+    '--no-literal-pathspecs',
+    '--noglob-pathspecs',
+    ...command,
+    ...options,
+    '--',
+    ...pathspecs,
+  ]
 }
 
 export interface GitRunResult {

@@ -14,7 +14,7 @@ import type {
   Tag,
 } from './types'
 import {
-  fileCommand,
+  fileArgs,
   gitErrorMessage,
   isSafeRevision,
   RECORD,
@@ -390,10 +390,8 @@ export function createGitOps(cwd: string): GitServiceApi {
 
   async function updateIndex(command: string[], paths: string[]): Promise<GitStatus> {
     const root = await resolveRoot()
-    if (root && paths.length > 0) {
-      const selection = fileCommand(cwd, root, command, paths)
-      await runGit(selection.cwd, selection.args)
-    }
+    if (root && paths.length > 0)
+      await runGit(cwd, fileArgs(cwd, root, command, paths))
     return status()
   }
 
@@ -518,8 +516,8 @@ export function createGitOps(cwd: string): GitServiceApi {
         }
         command.push('--end-of-options', ref)
       }
-      const selection = fileCommand(cwd, root, command, (args.paths ?? []).filter(Boolean))
-      const raw = await tryGit(selection.cwd, selection.args)
+      const paths = (args.paths ?? []).filter(Boolean)
+      const raw = await tryGit(cwd, fileArgs(cwd, root, command, paths))
       const commits = raw
         ? parseLog(raw)
         : []
@@ -604,8 +602,8 @@ export function createGitOps(cwd: string): GitServiceApi {
       const paths = path
         ? [path]
         : []
-      const summary = fileCommand(cwd, root, [...base, '--numstat'], paths)
-      const numstatRaw = await tryGit(summary.cwd, summary.args)
+      const summary = fileArgs(cwd, root, [...base, '--numstat'], paths)
+      const numstatRaw = await tryGit(cwd, summary)
       const files = numstatRaw
         ? parseNumstat(numstatRaw)
         : []
@@ -613,8 +611,7 @@ export function createGitOps(cwd: string): GitServiceApi {
       let patch: string | null = null
       let truncated = false
       if (path) {
-        const selection = fileCommand(cwd, root, base, paths)
-        const { stdout } = await runGit(selection.cwd, selection.args)
+        const { stdout } = await runGit(cwd, fileArgs(cwd, root, base, paths))
         ;({ patch, truncated } = clipPatch(stdout))
       }
 
