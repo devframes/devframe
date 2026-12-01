@@ -14,6 +14,7 @@ import type {
   Tag,
 } from './types'
 import {
+  fileCommand,
   gitErrorMessage,
   isSafeRevision,
   RECORD,
@@ -387,6 +388,15 @@ export function createGitOps(cwd: string): GitServiceApi {
     return result
   }
 
+  async function updateIndex(command: string[], paths: string[]): Promise<GitStatus> {
+    const root = await resolveRoot()
+    if (root && paths.length > 0) {
+      const selection = fileCommand(cwd, root, command, paths)
+      await runGit(selection.cwd, selection.args)
+    }
+    return status()
+  }
+
   async function readCommit(hash: string, includePatch: boolean): Promise<CommitDetail> {
     if (!isSafeRevision(hash))
       return { ...EMPTY_DETAIL, isRepo: true }
@@ -508,13 +518,8 @@ export function createGitOps(cwd: string): GitServiceApi {
         }
         command.push('--end-of-options', ref)
       }
-      // Pathspec after `--`: everything past it is treated as a path, never
-      // an option, so client paths need no dash guard here.
-      const paths = (args.paths ?? []).map(p => p.trim()).filter(Boolean)
-      if (paths.length > 0)
-        command.push('--', ...paths)
-
-      const raw = await tryGit(cwd, command)
+      const selection = fileCommand(cwd, root, command, (args.paths ?? []).filter(Boolean))
+      const raw = await tryGit(selection.cwd, selection.args)
       const commits = raw
         ? parseLog(raw)
         : []
@@ -537,7 +542,7 @@ export function createGitOps(cwd: string): GitServiceApi {
     },
 
     async readFile(args) {
-      const path = (args?.path ?? '').trim()
+      const path = args?.path ?? ''
       const ref = args?.ref?.trim() || 'HEAD'
       const root = await resolveRoot()
       const base: GitFile = {
@@ -596,14 +601,11 @@ export function createGitOps(cwd: string): GitServiceApi {
       const base = staged
         ? ['diff', '--cached']
         : ['diff']
-      const scope = path
-        ? ['--', path]
+      const paths = path
+        ? [path]
         : []
-      const numstatRaw = await tryGit(cwd, [
-        ...base,
-        '--numstat',
-        ...scope,
-      ])
+      const summary = fileCommand(cwd, root, [...base, '--numstat'], paths)
+      const numstatRaw = await tryGit(summary.cwd, summary.args)
       const files = numstatRaw
         ? parseNumstat(numstatRaw)
         : []
@@ -611,10 +613,8 @@ export function createGitOps(cwd: string): GitServiceApi {
       let patch: string | null = null
       let truncated = false
       if (path) {
-        const { stdout } = await runGit(cwd, [
-          ...base,
-          ...scope,
-        ])
+        const selection = fileCommand(cwd, root, base, paths)
+        const { stdout } = await runGit(selection.cwd, selection.args)
         ;({ patch, truncated } = clipPatch(stdout))
       }
 
@@ -685,21 +685,8 @@ export function createGitOps(cwd: string): GitServiceApi {
       return { isRepo: true, tags }
     },
 
-    async stage(args) {
-      const paths = args?.paths ?? []
-      const root = await resolveRoot()
-      if (root && paths.length > 0)
-        await runGit(cwd, ['add', '--', ...paths])
-      return status()
-    },
-
-    async unstage(args) {
-      const paths = args?.paths ?? []
-      const root = await resolveRoot()
-      if (root && paths.length > 0)
-        await runGit(cwd, ['restore', '--staged', '--', ...paths])
-      return status()
-    },
+    stage: args => updateIndex(['add'], args?.paths ?? []),
+    unstage: args => updateIndex(['restore', '--staged'], args?.paths ?? []),
 
     async commit(args) {
       const message = (args?.message ?? '').trim()

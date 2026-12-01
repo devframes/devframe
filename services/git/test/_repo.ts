@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import process from 'node:process'
 
 export interface TempRepo {
@@ -118,6 +118,26 @@ export function createPathRepo(): TempRepo {
     dir,
     cleanup: () => rmSync(dir, { recursive: true, force: true }),
   }
+}
+
+/** Give each file its own commit and a distinguishable working-tree edit. */
+export function createEditedRepo(files: [string, string][]): TempRepo {
+  const repo = createTempDir()
+  git(repo.dir, ['init', '-b', 'main'])
+  git(repo.dir, ['config', 'diff.relative', 'false'])
+  for (const [file, label] of files) {
+    mkdirSync(dirname(join(repo.dir, file)), { recursive: true })
+    write(repo.dir, file, `${label} committed\n`)
+    git(repo.dir, [
+      '--literal-pathspecs',
+      'add',
+      '--',
+      file,
+    ])
+    git(repo.dir, ['commit', '-m', `add ${label}`])
+    write(repo.dir, file, `${label} edited\n`)
+  }
+  return repo
 }
 
 /** Create an empty (non-git) temp directory. */

@@ -67,7 +67,7 @@ export interface LogArgs {
   skip?: number
   /** Optional ref/branch to read history from (default: current HEAD). */
   ref?: string
-  /** Restrict history to commits that touched these repo-relative path(s). */
+  /** Limit history to these files or directories. Paths start at the repo root, or at the service cwd with `./`. */
   paths?: string[]
 }
 
@@ -112,7 +112,7 @@ export interface GitTags {
 }
 
 export interface ReadFileArgs {
-  /** Repo-relative path to the file. */
+  /** File path from the repo root, or from the service cwd with `./`. */
   path: string
   /** Commit-ish to read the file from (default: current HEAD). */
   ref?: string
@@ -155,7 +155,7 @@ export interface GitDiff {
 }
 
 export interface DiffArgs {
-  /** Limit the diff to a single path; omit for the whole tree. */
+  /** File path from the repo root, or from the service cwd with `./`. Omit for the whole tree. */
   path?: string
   /** Diff the index against HEAD instead of the working tree. */
   staged?: boolean
@@ -206,12 +206,12 @@ export interface ShowArgs {
 }
 
 export interface StageArgs {
-  /** Paths to stage (`git add`). */
+  /** Paths to stage from the repo root. Use `./` or `.` for the service cwd. */
   paths: string[]
 }
 
 export interface UnstageArgs {
-  /** Paths to unstage (`git restore --staged`). */
+  /** Paths to unstage from the repo root. Use `./` or `.` for the service cwd. */
   paths: string[]
 }
 

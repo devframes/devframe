@@ -5,9 +5,13 @@ import { join } from 'node:path'
 import { createHostContext } from 'devframe/node'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createGitService } from '../src/index'
-import { createPathRepo, createTempDir, createTempRepo } from './_repo'
+import { createEditedRepo, createPathRepo, createTempDir, createTempRepo } from './_repo'
 
 const cleanups: (() => void)[] = []
+const readmes: [string, string][] = [
+  ['README.md', 'root'],
+  ['packages/app/README.md', 'package'],
+]
 afterEach(() => {
   for (const fn of cleanups.splice(0))
     fn()
@@ -229,6 +233,97 @@ describe('@devframes/service-git', () => {
     expect(result.hash).toMatch(/^[0-9a-f]+$/)
     const log = await git.log({})
     expect(log.commits[0].subject).toBe('test: commit from service')
+  })
+
+  it.each(['.', 'packages/app'])('previews and reads the selected file from %s', async (cwd) => {
+    const repo = createEditedRepo(readmes)
+    cleanups.push(repo.cleanup)
+    const git = await createGit(join(repo.dir, cwd))
+    const paths = (await git.status()).unstaged.map(file => file.path)
+    expect(paths).toEqual(['README.md', 'packages/app/README.md'])
+    const root = { file: paths[0], location: 'root' }
+    const pkg = { file: paths[1], location: 'package' }
+    const selections = [
+      { path: root.file, ...root },
+      { path: pkg.file, ...pkg },
+      {
+        path: './README.md',
+        ...(cwd === '.'
+          ? root
+          : pkg),
+      },
+    ]
+    for (const { path, file, location } of selections) {
+      const diff = await git.diff({ path })
+      expect(diff.files.map(f => f.path)).toEqual([file])
+      expect(diff.patch).toContain(`+${location} edited`)
+      const log = await git.log({
+        paths: [path],
+      })
+      expect(log.commits.map(c => c.subject)).toEqual([`add ${location}`])
+      expect((await git.readFile({ path })).content).toBe(`${location} committed\n`)
+    }
+
+    await git.stage({ paths })
+    for (const { path, file, location } of selections) {
+      const diff = await git.diff({ path, staged: true })
+      expect(diff.files.map(f => f.path)).toEqual([file])
+      expect(diff.patch).toContain(`+${location} edited`)
+    }
+  })
+
+  it('stages and unstages root and explicit package paths in the same request', async () => {
+    const repo = createEditedRepo(readmes)
+    cleanups.push(repo.cleanup)
+    const git = await createGit(join(repo.dir, 'packages/app'))
+    const root = 'README.md'
+    const pkg = 'packages/app/README.md'
+    async function stagedAfter(action: 'stage' | 'unstage', ...paths: string[]) {
+      const status = await git[action]({ paths })
+      return status.staged.map(f => f.path)
+    }
+
+    expect(await stagedAfter('stage', root)).toEqual([root])
+    expect(await stagedAfter('stage', '.')).toEqual([root, pkg])
+    expect(await stagedAfter('unstage', root)).toEqual([pkg])
+    expect(await stagedAfter('unstage', pkg)).toEqual([])
+    expect(await stagedAfter('stage', '.')).toEqual([pkg])
+    expect(await stagedAfter('unstage', './README.md')).toEqual([])
+    expect(await stagedAfter('stage', root, './README.md')).toEqual([root, pkg])
+    expect(await stagedAfter('unstage', '.')).toEqual([root])
+    expect(await stagedAfter('stage', pkg)).toEqual([root, pkg])
+    expect(await stagedAfter('unstage', root, './README.md')).toEqual([])
+  })
+
+  it('selects literal status paths for routes with brackets and names with spaces', async () => {
+    const route = 'pages/[id].tsx'
+    const space = ' note.md'
+    const repo = createEditedRepo([
+      [route, 'route'],
+      ['pages/i.tsx', 'neighbor'],
+      [space, 'space'],
+      ['note.md', 'plain'],
+    ])
+    cleanups.push(repo.cleanup)
+    const git = await createGit(join(repo.dir, 'pages'))
+
+    expect((await git.diff({ path: route })).files.map(f => f.path)).toEqual([route])
+    const log = await git.log({
+      paths: ['./[id].tsx', space],
+    })
+    expect(log.commits.map(c => c.subject)).toEqual(['add space', 'add route'])
+    expect((await git.readFile({ path: space })).content).toBe('space committed\n')
+    const staged = await git.stage({
+      paths: [route, '../ note.md'],
+    })
+    expect(staged.staged.map(f => f.path)).toEqual([space, route])
+    await git.stage({
+      paths: ['pages/i.tsx'],
+    })
+    const remaining = await git.unstage({
+      paths: [route, space],
+    })
+    expect(remaining.staged.map(f => f.path)).toEqual(['pages/i.tsx'])
   })
 
   it('rejects an empty commit message', async () => {
