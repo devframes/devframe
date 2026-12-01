@@ -421,6 +421,11 @@ describe('serveStaticHandler with a remote store', () => {
       const payload = JSON.parse(/postMessage\((\{.*?\}), '\*'\)/.exec(body)![1]) as RemoteAssetsErrorMessage
       expect(payload).toMatchObject({ package: '@scope/demo-client', version: '1.2.3' })
       expect(payload.reason).toContain('network down')
+      // The page spells out a concrete install command resolved against the
+      // project's package manager, and reports the same one to the viewer.
+      expect(payload.installCommand).toBeDefined()
+      expect(payload.installCommand).toContain('@scope/demo-client@1.2.3')
+      expect(body).toContain(payload.installCommand!)
 
       const asset = await fetch(`${url}/app.js`, {
         headers: { accept: '*/*' },

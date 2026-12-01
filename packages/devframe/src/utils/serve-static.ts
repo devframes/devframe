@@ -9,6 +9,7 @@ import { defineHandler, H3 } from 'h3'
 import { lookup } from 'mrmime'
 import { extname, join, normalize, resolve, sep } from 'pathe'
 import { DEVFRAME_EVENTS } from '../events'
+import { resolveInstallCommandLine } from './package-manager'
 
 /**
  * What the static-serving engine accepts: a local directory, or a resolved
@@ -190,10 +191,12 @@ async function remoteResponse(store: RemoteAssetsStore, urlPath: string, accept:
   }
   catch (error) {
     if (typeof accept === 'string' && accept.includes('text/html')) {
+      const reason = error instanceof Error
+        ? error.message
+        : String(error)
+      const installCommand = await resolveInstallCommandLine(`${store.assets.package}@${store.assets.version}`)
       return new Response(
-        remoteErrorPage(store.assets.package, store.assets.version, error instanceof Error
-          ? error.message
-          : String(error)),
+        remoteErrorPage(store.assets.package, store.assets.version, reason, installCommand),
         {
           status: 502,
           headers: { 'Content-Type': 'text/html; charset=utf-8' },
@@ -371,7 +374,7 @@ export function serveStaticNodeMiddleware(
  * ({@link DEVFRAME_REMOTE_ASSETS_ERROR_MESSAGE_TYPE}) so the viewer can show
  * the same failure in its own UI instead.
  */
-function remoteErrorPage(pkg: string, version: string, reason: string): string {
+function remoteErrorPage(pkg: string, version: string, reason: string, installCommand: string): string {
   const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   const name = esc(pkg)
   const ver = esc(version)
@@ -380,6 +383,7 @@ function remoteErrorPage(pkg: string, version: string, reason: string): string {
     package: pkg,
     version,
     reason,
+    installCommand,
   }
   // `</script>` inside the JSON would end the block early; `<` is the only
   // character that can do that, and escaping it keeps the literal valid JS.
@@ -409,7 +413,7 @@ function remoteErrorPage(pkg: string, version: string, reason: string): string {
   <p>The UI for this tool is served from <code>${name}@${ver}</code>, which could not be reached.</p>
   <pre>${esc(reason)}</pre>
   <p>To use it without network access, install the assets package locally:</p>
-  <pre>npm install ${name}@${ver}</pre>
+  <pre>${esc(installCommand)}</pre>
   <button onclick="location.reload()">Retry</button>
   <p class="muted">devframe remote assets</p>
 </main>
