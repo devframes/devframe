@@ -602,6 +602,34 @@ describe('dock route persistence', () => {
     vi.unstubAllGlobals()
   })
 
+  it('resolves a hub iframe against its serving origin and restores its saved route', async () => {
+    const { rpc, sharedStates, trust } = createStubRpc()
+    rpc.connection.metaBaseUrl = 'https://hub.example/tools/__connection.json'
+    const files = {
+      id: 'files',
+      type: 'iframe',
+      title: 'Files',
+      icon: 'ph:folder',
+      url: '/files/',
+    } as const
+    const route = 'https://hub.example/files/tree?sort=name#readme'
+    const session = ref<DockSessionStorage>({ open: true, selectedDockId: files.id, selectedDockRoute: route })
+    const context = await createDocksContext('embedded', rpc, undefined, session)
+    trust()
+    sharedStates.get(HUB_EVENTS.sharedState.docks)!.push([
+      files,
+      { ...files, id: 'report', url: 'reports/panel' },
+    ])
+    sharedStates.get(HUB_EVENTS.sharedState.dockRenderers)!.push({})
+    await flushRestore()
+
+    expect(context.docks.selected).toMatchObject({ url: 'https://hub.example/files/' })
+    expect(context.panel.consumeBootRoute?.(files.id)).toBe(route)
+    expect(context.docks.entries.find(entry => entry.id === 'report')).toMatchObject({ url: 'reports/panel' })
+    context.docks.register({ ...files, url: '/local/' }, true)
+    expect(context.docks.selected).toMatchObject({ url: '/local/' })
+  })
+
   it('clears the old route before publishing a different dock selection', async () => {
     expect.assertions(2)
 
