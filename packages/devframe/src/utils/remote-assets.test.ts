@@ -1,6 +1,7 @@
 import type { AddressInfo } from 'node:net'
 import type { MockInstance } from 'vitest'
 import type { RemoteAssets, RemoteAssetsErrorMessage, RemoteAssetsProviderCustom, RemoteAssetsStore } from '../types/remote-assets'
+import type { ServeStaticOptions } from './serve-static'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -375,9 +376,9 @@ describe('resolveStaticAssetsSource (validation)', () => {
 })
 
 describe('serveStaticHandler with a remote store', () => {
-  async function serve(store: RemoteAssetsStore): Promise<{ url: string, close: () => Promise<void> }> {
+  async function serve(store: RemoteAssetsStore, options?: ServeStaticOptions): Promise<{ url: string, close: () => Promise<void> }> {
     const app = new H3()
-    app.use(serveStaticHandler(store))
+    app.use(serveStaticHandler(store, options))
     const server = createServer(toNodeHandler(app))
     await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
     return {
@@ -421,12 +422,41 @@ describe('serveStaticHandler with a remote store', () => {
       const payload = JSON.parse(/postMessage\((\{.*?\}), '\*'\)/.exec(body)![1]) as RemoteAssetsErrorMessage
       expect(payload).toMatchObject({ package: '@scope/demo-client', version: '1.2.3' })
       expect(payload.reason).toContain('network down')
+      // The page spells out a concrete install command resolved against the
+      // project's package manager, and reports the same one to the viewer.
+      expect(payload.installCommand).toBeDefined()
+      expect(payload.installCommand).toContain('@scope/demo-client@1.2.3')
+      expect(body).toContain(payload.installCommand!)
 
       const asset = await fetch(`${url}/app.js`, {
         headers: { accept: '*/*' },
       })
       expect(asset.status).toBe(502)
       await expect(asset.text()).resolves.toBe('')
+    }
+    finally {
+      await close()
+    }
+  })
+
+  it('resolves the install hint against the configured project directory', async () => {
+    const projectDir = makeTmp()
+    // The repo itself is a pnpm project, so a yarn lockfile here proves the
+    // hint follows the configured directory rather than `process.cwd()`.
+    writeFileSync(join(projectDir, 'yarn.lock'), '')
+    const store = storeFor({
+      fetch: async () => {
+        throw new Error('network down')
+      },
+    }, makeTmp())
+    const { url, close } = await serve(store, { cwd: projectDir })
+    try {
+      const res = await fetch(`${url}/`, {
+        headers: { accept: 'text/html' },
+      })
+      const body = await res.text()
+      const payload = JSON.parse(/postMessage\((\{.*?\}), '\*'\)/.exec(body)![1]) as RemoteAssetsErrorMessage
+      expect(payload.installCommand).toBe('yarn add @scope/demo-client@1.2.3')
     }
     finally {
       await close()

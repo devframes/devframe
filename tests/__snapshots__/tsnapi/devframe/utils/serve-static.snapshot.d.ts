@@ -5,6 +5,7 @@
 export interface ServeStaticOptions {
   indexNames?: string[];
   single?: boolean;
+  cwd?: string;
 }
 // #endregion
 

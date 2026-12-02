@@ -362,7 +362,10 @@ async function resolveHubContext(
     appName: 'devframes',
     workspaceRoot: cwd,
     mount: (mountBase, dir) => {
-      mountStaticHandler(app, mountBase, dir)
+      // `cwd` is the project the hub serves, which may differ from the
+      // process directory; the remote-assets install hint must name that
+      // project's package manager.
+      mountStaticHandler(app, mountBase, dir, { cwd })
     },
   })
   const host = {

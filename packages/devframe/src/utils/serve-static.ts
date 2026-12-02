@@ -9,6 +9,7 @@ import { defineHandler, H3 } from 'h3'
 import { lookup } from 'mrmime'
 import { extname, join, normalize, resolve, sep } from 'pathe'
 import { DEVFRAME_EVENTS } from '../events'
+import { resolveInstallCommandLine } from './package-manager'
 
 /**
  * What the static-serving engine accepts: a local directory, or a resolved
@@ -21,6 +22,12 @@ export interface ServeStaticOptions {
   indexNames?: string[]
   /** SPA fallback to `indexNames[0]` on miss. Default: `true`. */
   single?: boolean
+  /**
+   * Project directory used to pick the package manager named in the
+   * remote-assets install hint. It does not change file resolution.
+   * Default: `process.cwd()`.
+   */
+  cwd?: string
 }
 
 interface ResolvedFile {
@@ -170,12 +177,14 @@ function applyStaticHeadersToNode(res: ServerResponse, file: ResolvedFile): void
 interface NormalizedOptions {
   indexNames: string[]
   single: boolean
+  cwd?: string
 }
 
 function normalizeOptions(options: ServeStaticOptions | undefined): NormalizedOptions {
   return {
     indexNames: options?.indexNames ?? ['index.html'],
     single: options?.single ?? true,
+    cwd: options?.cwd,
   }
 }
 
@@ -184,16 +193,18 @@ function normalizeOptions(options: ServeStaticOptions | undefined): NormalizedOp
  * `Response` on a hit, a 404 on a miss, or a 502 (styled error page for HTML
  * navigations) on provider failure, shared between the h3 and connect flavors.
  */
-async function remoteResponse(store: RemoteAssetsStore, urlPath: string, accept: string | null | undefined): Promise<Response> {
+async function remoteResponse(store: RemoteAssetsStore, urlPath: string, accept: string | null | undefined, cwd?: string): Promise<Response> {
   try {
     return (await store.serve(urlPath)) ?? new Response(null, { status: 404 })
   }
   catch (error) {
     if (typeof accept === 'string' && accept.includes('text/html')) {
+      const reason = error instanceof Error
+        ? error.message
+        : String(error)
+      const installCommand = await resolveInstallCommandLine(`${store.assets.package}@${store.assets.version}`, cwd)
       return new Response(
-        remoteErrorPage(store.assets.package, store.assets.version, error instanceof Error
-          ? error.message
-          : String(error)),
+        remoteErrorPage(store.assets.package, store.assets.version, reason, installCommand),
         {
           status: 502,
           headers: { 'Content-Type': 'text/html; charset=utf-8' },
@@ -204,7 +215,7 @@ async function remoteResponse(store: RemoteAssetsStore, urlPath: string, accept:
   }
 }
 
-function serveRemoteAssetsHandler(store: RemoteAssetsStore): EventHandler {
+function serveRemoteAssetsHandler(store: RemoteAssetsStore, cwd?: string): EventHandler {
   return defineHandler(async (event) => {
     const method = event.req.method
     if (method !== 'GET' && method !== 'HEAD') {
@@ -212,7 +223,7 @@ function serveRemoteAssetsHandler(store: RemoteAssetsStore): EventHandler {
       event.res.headers.set('Allow', 'GET, HEAD')
       return ''
     }
-    const res = await remoteResponse(store, event.url.pathname, event.req.headers.get('accept'))
+    const res = await remoteResponse(store, event.url.pathname, event.req.headers.get('accept'), cwd)
     event.res.status = res.status
     res.headers.forEach((v, k) => event.res.headers.set(k, v))
     if (method === 'HEAD') {
@@ -239,7 +250,7 @@ export function serveStaticHandler(
   options?: ServeStaticOptions,
 ): EventHandler {
   if (typeof source !== 'string')
-    return serveRemoteAssetsHandler(source)
+    return serveRemoteAssetsHandler(source, options?.cwd)
   const absDir = resolve(source)
   const opts = normalizeOptions(options)
   // Canonicalize the served root once; the containment check compares every
@@ -317,7 +328,7 @@ export function serveStaticNodeMiddleware(
       const url = req.url ?? '/'
 
       if (absDir === undefined) {
-        const response = await remoteResponse(source as RemoteAssetsStore, url, req.headers.accept)
+        const response = await remoteResponse(source as RemoteAssetsStore, url, req.headers.accept, opts.cwd)
         if (response.status === 404 && next) {
           next()
           return
@@ -371,7 +382,7 @@ export function serveStaticNodeMiddleware(
  * ({@link DEVFRAME_REMOTE_ASSETS_ERROR_MESSAGE_TYPE}) so the viewer can show
  * the same failure in its own UI instead.
  */
-function remoteErrorPage(pkg: string, version: string, reason: string): string {
+function remoteErrorPage(pkg: string, version: string, reason: string, installCommand: string): string {
   const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   const name = esc(pkg)
   const ver = esc(version)
@@ -380,6 +391,7 @@ function remoteErrorPage(pkg: string, version: string, reason: string): string {
     package: pkg,
     version,
     reason,
+    installCommand,
   }
   // `</script>` inside the JSON would end the block early; `<` is the only
   // character that can do that, and escaping it keeps the literal valid JS.
@@ -409,7 +421,7 @@ function remoteErrorPage(pkg: string, version: string, reason: string): string {
   <p>The UI for this tool is served from <code>${name}@${ver}</code>, which could not be reached.</p>
   <pre>${esc(reason)}</pre>
   <p>To use it without network access, install the assets package locally:</p>
-  <pre>npm install ${name}@${ver}</pre>
+  <pre>${esc(installCommand)}</pre>
   <button onclick="location.reload()">Retry</button>
   <p class="muted">devframe remote assets</p>
 </main>
