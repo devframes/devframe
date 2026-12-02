@@ -3,11 +3,15 @@ import type { GitServiceApi } from '../src/index'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHostContext } from 'devframe/node'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createGitService } from '../src/index'
-import { createPathRepo, createTempDir, createTempRepo } from './_repo'
+import { createEditedRepo, createPathRepo, createSharedWorktreeRepo, createTempDir, createTempRepo } from './_repo'
 
 const cleanups: (() => void)[] = []
+const readmes: [string, string][] = [
+  ['README.md', 'root'],
+  ['packages/app/README.md', 'package'],
+]
 afterEach(() => {
   for (const fn of cleanups.splice(0))
     fn()
@@ -229,6 +233,157 @@ describe('@devframes/service-git', () => {
     expect(result.hash).toMatch(/^[0-9a-f]+$/)
     const log = await git.log({})
     expect(log.commits[0].subject).toBe('test: commit from service')
+  })
+
+  it.each(['.', 'packages/app'])('previews and reads the selected file from %s', async (cwd) => {
+    const repo = createEditedRepo(readmes)
+    cleanups.push(repo.cleanup)
+    const git = await createGit(join(repo.dir, cwd))
+    const paths = (await git.status()).unstaged.map(file => file.path)
+    expect(paths).toEqual(['README.md', 'packages/app/README.md'])
+    const root = { file: paths[0], location: 'root' }
+    const pkg = { file: paths[1], location: 'package' }
+    const selections = [
+      { path: root.file, ...root },
+      { path: pkg.file, ...pkg },
+      {
+        path: './README.md',
+        ...(cwd === '.'
+          ? root
+          : pkg),
+      },
+    ]
+    for (const { path, file, location } of selections) {
+      const diff = await git.diff({ path })
+      expect(diff.files.map(f => f.path)).toEqual([file])
+      expect(diff.patch).toContain(`+${location} edited`)
+      const log = await git.log({
+        paths: [path],
+      })
+      expect(log.commits.map(c => c.subject)).toEqual([`add ${location}`])
+      expect((await git.readFile({ path })).content).toBe(`${location} committed\n`)
+    }
+
+    await git.stage({ paths })
+    for (const { path, file, location } of selections) {
+      const diff = await git.diff({ path, staged: true })
+      expect(diff.files.map(f => f.path)).toEqual([file])
+      expect(diff.patch).toContain(`+${location} edited`)
+    }
+    const packagePath = 'packages//app/./README.md'
+    expect((await git.diff({ path: packagePath, staged: true })).patch).toContain('+package edited')
+    const remaining = await git.unstage({
+      paths: [packagePath],
+    })
+    expect(remaining.staged.map(f => f.path)).toEqual([root.file])
+  })
+
+  it('stages and unstages root and explicit package paths in the same request', async () => {
+    const repo = createEditedRepo(readmes)
+    cleanups.push(repo.cleanup)
+    const git = await createGit(join(repo.dir, 'packages/app'))
+    const root = 'README.md'
+    const pkg = 'packages/app/README.md'
+    async function stagedAfter(action: 'stage' | 'unstage', ...paths: string[]) {
+      const status = await git[action]({ paths })
+      return status.staged.map(f => f.path)
+    }
+
+    expect(await stagedAfter('stage', root)).toEqual([root])
+    expect(await stagedAfter('stage', '.')).toEqual([root, pkg])
+    expect(await stagedAfter('unstage', root)).toEqual([pkg])
+    expect(await stagedAfter('unstage', pkg)).toEqual([])
+    expect(await stagedAfter('stage', '.')).toEqual([pkg])
+    expect(await stagedAfter('unstage', './README.md')).toEqual([])
+    expect(await stagedAfter('stage', root, './README.md')).toEqual([root, pkg])
+    expect(await stagedAfter('unstage', '.')).toEqual([root])
+    expect(await stagedAfter('stage', pkg)).toEqual([root, pkg])
+    expect(await stagedAfter('unstage', root, './README.md')).toEqual([])
+  })
+
+  it('selects literal status paths for routes with brackets and names with spaces', async () => {
+    const route = 'pages/[id].tsx'
+    const space = ' note.md'
+    const repo = createEditedRepo([
+      [route, 'route'],
+      ['pages/i.tsx', 'neighbor'],
+      [space, 'space'],
+      ['note.md', 'plain'],
+    ])
+    cleanups.push(repo.cleanup)
+    const git = await createGit(join(repo.dir, 'pages'))
+
+    expect((await git.diff({ path: route })).files.map(f => f.path)).toEqual([route])
+    const log = await git.log({
+      paths: ['./[id].tsx', space],
+    })
+    expect(log.commits.map(c => c.subject)).toEqual(['add space', 'add route'])
+    expect((await git.readFile({ path: space })).content).toBe('space committed\n')
+    const staged = await git.stage({
+      paths: [route, '../ note.md'],
+    })
+    expect(staged.staged.map(f => f.path)).toEqual([space, route])
+    await git.stage({
+      paths: ['pages/i.tsx'],
+    })
+    const remaining = await git.unstage({
+      paths: [route, space],
+    })
+    expect(remaining.staged.map(f => f.path)).toEqual(['pages/i.tsx'])
+  })
+
+  it('keeps relative Git settings bound to the service cwd', async () => {
+    const repo = createEditedRepo(readmes)
+    cleanups.push(repo.cleanup)
+    const cwd = join(repo.dir, 'packages/app')
+    vi.stubEnv('GIT_DIR', '../../.git')
+    vi.stubEnv('GIT_WORK_TREE', '../..')
+    try {
+      const git = await createGit(cwd)
+      const path = 'README.md'
+      expect((await git.diff({ path })).patch).toContain('+root edited')
+      const staged = await git.stage({
+        paths: [path],
+      })
+      expect(staged.staged.map(f => f.path)).toEqual([path])
+      const log = await git.log({
+        paths: [path],
+      })
+      expect(log.commits.map(c => c.subject)).toEqual(['add root'])
+      expect((await git.unstage({
+        paths: [path],
+      })).staged).toEqual([])
+    }
+    finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('uses the selected Git directory when two indexes share a worktree', async () => {
+    const repo = createSharedWorktreeRepo()
+    cleanups.push(repo.cleanup)
+    const inner = await createGit(join(repo.dir, 'packages/app'))
+    const outer = await createGit(repo.dir)
+    const paths = ['README.md']
+    const log = await inner.log({ paths })
+    expect(log.commits.map(c => c.subject)).toEqual(['inner README'])
+    expect((await inner.stage({ paths })).staged.map(f => f.path)).toEqual(paths)
+    expect((await outer.status()).staged).toEqual([])
+    expect((await inner.unstage({ paths })).staged).toEqual([])
+  })
+
+  it('preserves relative diff headers for an absolute package file', async () => {
+    const repo = createEditedRepo(readmes, true)
+    cleanups.push(repo.cleanup)
+    const cwd = join(repo.dir, 'packages/app')
+    const git = await createGit(cwd)
+    const path = join(cwd, 'README.md')
+    const header = 'diff --git a/README.md b/README.md'
+    expect((await git.diff({ path })).patch?.split('\n')[0]).toBe(header)
+    await git.stage({
+      paths: [path],
+    })
+    expect((await git.diff({ path, staged: true })).patch?.split('\n')[0]).toBe(header)
   })
 
   it('rejects an empty commit message', async () => {
