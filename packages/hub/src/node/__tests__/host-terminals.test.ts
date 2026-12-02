@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
+import { exec } from 'tinyexec'
 import { describe, expect, it, vi } from 'vitest'
 import { hasNative } from 'zigpty'
 import { DevframeTerminalsHost } from '../host-terminals'
@@ -13,6 +14,8 @@ type DeepPartial<T> = { [K in keyof T]?: DeepPartial<T[K]> }
 const zigptyModuleMock = vi.hoisted(() => ({
   spawn: vi.fn(),
 }))
+
+vi.mock('tinyexec', { spy: true })
 
 vi.mock('zigpty', async (importOriginal) => {
   const originalModule = await importOriginal<typeof import('zigpty')>()
@@ -307,6 +310,65 @@ describe('devframeTerminalHost stream lifecycle', () => {
 
     await result
     expect(result.exitCode).toBe(0)
+  })
+
+  it.skipIf(process.platform === 'win32')('terminates the subprocess started by a running command', async () => {
+    const { host } = createTerminalHost()
+    const session = await host.startChildProcess({
+      command: NODE,
+      args: ['-e', `require('node:child_process').spawn(process.execPath, ['-e', 'process.stdout.write(String(process.pid)); setInterval(() => {}, 1000)'], { stdio: 'inherit' })`],
+    }, { id: 'tree', title: 'Tree' })
+    const result = session.getResult()
+    let pid = 0
+    try {
+      await waitUntil(() => {
+        pid = Number(session.buffer?.join('').trim())
+        expect(pid).toBeGreaterThan(0)
+      }, 5000)
+      await session.terminate()
+      await waitUntil(() => expect(() => process.kill(pid, 0)).toThrow(), 5000)
+      expect((await result).exitCode).toBeUndefined()
+      expect(result.killed).toBe(true)
+    }
+    finally {
+      if (pid > 0) {
+        try {
+          process.kill(pid)
+        }
+        catch {}
+      }
+    }
+  })
+
+  it.skipIf(process.platform === 'win32')('keeps streaming when the old command exits during restart', async () => {
+    const { host, sinks } = createTerminalHost()
+    const session = await host.startChildProcess({
+      command: NODE,
+      args: ['-e', 'console.log(String(process.pid)); process.stdin.resume()'],
+    }, { id: 'child', title: 'Child' })
+    const previous = session.getResult()
+    const child = session.getChildProcess()!
+    const snapshot = vi.mocked(exec)
+    try {
+      snapshot.mockImplementationOnce((command) => {
+        expect(command).toBe('ps')
+        // Hold the snapshot open until the old command closes.
+        const ps = exec(NODE, ['-e', 'process.stdin.resume()'])
+        child.once('close', () => ps.process?.stdin?.end())
+        child.stdin!.end()
+        return ps
+      })
+      await session.restart()
+      const pid = session.getResult().pid
+      await waitUntil(() => expect(sinks.get('child')?.write).toHaveBeenCalledWith(`${pid}\n`), 5000)
+      expect(session.status).toBe('running')
+      expect((await previous).exitCode).toBeUndefined()
+      await session.restart()
+    }
+    finally {
+      snapshot.mockReset()
+      await session.terminate()
+    }
   })
 
   it('getResult() tracks the new run after restart()', async () => {
