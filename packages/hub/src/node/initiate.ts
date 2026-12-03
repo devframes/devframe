@@ -17,7 +17,7 @@ import { createInteractiveAuth } from 'devframe/recipes/interactive-auth'
 import { mountStaticHandler } from 'devframe/utils/serve-static'
 import { joinURL, withoutLeadingSlash } from 'devframe/utils/url'
 import { H3 } from 'h3'
-import { resolve } from 'pathe'
+import { relative, resolve } from 'pathe'
 import { DEVFRAMES_HUB_BASE, DOCK_RENDERERS_STATE_KEY, normalizeHubBase } from '../constants'
 import { mountDevframes, renderClientImportsModule, resolveDevframesInput, resolveRendererRegistrations } from './assemble'
 import { createHubContext } from './context'
@@ -342,6 +342,19 @@ export interface HubInstance {
   close: () => Promise<void>
 }
 
+/** Resolve SSE from the metadata directory so proxy prefixes stay intact. */
+function withRelativeSsePath(meta: ConnectionMeta | undefined, base: string): ConnectionMeta | undefined {
+  if (typeof meta?.sse !== 'object' || !meta.sse.path)
+    return meta
+  return {
+    ...meta,
+    sse: {
+      ...meta.sse,
+      path: relative(base, meta.sse.path),
+    },
+  }
+}
+
 /**
  * Resolve the shared hub context: reuse a caller-supplied one, or build an
  * h3-backed context that serves the hub's connection meta under every frame.
@@ -378,7 +391,7 @@ async function resolveHubContext(
      * matter how deep the frame base is.
      */
     mountConnectionMeta: (frameBase: string) => {
-      app.use(joinURL(frameBase, DEVFRAME_CONNECTION_META_FILENAME), () => api.connectionMeta())
+      app.use(joinURL(frameBase, DEVFRAME_CONNECTION_META_FILENAME), () => withRelativeSsePath(api.connectionMeta(), frameBase))
     },
   }
   return createHubContext({
@@ -562,7 +575,7 @@ export function initHub(options: InitHubOptions): HubInstance {
 
       // Hub-level discovery endpoints, registered before the viewer's static
       // mount so its SPA-fallback can't swallow them.
-      app.use(joinURL(base, DEVFRAME_CONNECTION_META_FILENAME), () => meta)
+      app.use(joinURL(base, DEVFRAME_CONNECTION_META_FILENAME), () => withRelativeSsePath(meta, base))
 
       const indexDocument = (): Record<string, unknown> => ({
         name: options.name,
