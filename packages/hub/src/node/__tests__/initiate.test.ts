@@ -184,6 +184,28 @@ describe('initHub', () => {
     }
   })
 
+  it('keeps a stripped proxy prefix when resolving the SSE path', async () => {
+    const hub = initHub({
+      base: DEVFRAMES_HUB_BASE,
+      auth: false,
+      devframes: [
+        makeFrame('alpha', makeDist('<title>alpha</title>')),
+      ],
+    })
+    try {
+      for (const frame of ['', 'alpha/']) {
+        const metaPath = `${DEVFRAMES_HUB_BASE}${frame}__connection.json`
+        const response = await hub.handler(new Request(`http://localhost${metaPath}`))
+        const meta = await response.json()
+        expect(new URL(meta.sse.path, `http://localhost/foo${metaPath}`).pathname)
+          .toBe(`/foo${DEVFRAMES_HUB_BASE}__sse`)
+      }
+    }
+    finally {
+      await hub.close()
+    }
+  })
+
   it('ui slot: viewer owns the root, embedded.js serves the entry, discovery still wins', async () => {
     const viewerDist = makeDist('<!doctype html><title>hub viewer</title>')
     const embeddedDir = mkdtempSync(join(tmpdir(), 'hub-embedded-'))
