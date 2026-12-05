@@ -20,9 +20,8 @@ declare module '@devframes/hub/types' {
     /** Close the floating dock panel when clicking outside it. */
     closeOnOutsideClick?: boolean
     /**
-     * Auto-collapse the edge-mode toolbar to a small handle when idle (no
-     * hover or drag) and the panel content is closed, instead of permanently
-     * spanning the full edge.
+     * Collapse the floating or edge toolbar when idle with the panel closed.
+     * The stored key keeps its original name to preserve existing preferences.
      */
     autoCollapseEdgeToolbar?: boolean
     /**

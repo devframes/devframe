@@ -35,7 +35,7 @@ const HUB_UI_SETTINGS_DEFAULTS: Required<HubUiSettings> = Object.freeze({
   showIframeAddressBar: false,
   /** Clicking outside the embedded panel leaves it open. */
   closeOnOutsideClick: false,
-  /** The edge-mode toolbar shrinks to a handle when idle and closed. */
+  /** Both toolbar modes collapse when idle with the panel closed. */
   autoCollapseEdgeToolbar: true,
   /** The Devframe Inspector dock stays off the bar until opted into. */
   showDevframeInspector: false,
