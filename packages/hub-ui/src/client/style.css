@@ -24,6 +24,8 @@
  * `Dock`/`#devframes-anchor` as mutually exclusive siblings).
  */
 :host {
+  /* `cursor` inherits into this shadow root, so a page `cursor: none` would hide it. */
+  cursor: auto;
   --app-scrollbar-size: 6px;
   --app-scrollbar-radius: 1px;
   --app-scrollbar-thumb: #8884;
