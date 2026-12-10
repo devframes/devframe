@@ -556,8 +556,8 @@ catalogs:
       specifier: ^2.14.0
       version: 2.14.0
     skills:
-      specifier: ^1.9.0
-      version: 1.9.0
+      specifier: ^1.10.0
+      version: 1.10.0
     typescript:
       specifier: ^6.0.3
       version: 6.0.3
@@ -705,7 +705,7 @@ importers:
         version: 2.14.0
       skills:
         specifier: catalog:tooling
-        version: 1.9.0
+        version: 1.10.0
       tinyexec:
         specifier: catalog:deps
         version: 1.3.1
@@ -11343,8 +11343,8 @@ packages:
     resolution: {integrity: sha512-UuyYlb6z2V697SV8aZLeO50MB1EgKcxvag2nepPwQVioyqcNy/F0zB21scwIJ/vxyDcP0E4C3N8wFAgIW6S+5w==}
     engines: {node: '>=18.0.0'}
 
-  skills@1.9.0:
-    resolution: {integrity: sha512-8p27fa6SnpDLrGIpqbhNIHg8+uukR2lg/0qDoKPk85pU3/zyXiU67tEjvXHLrzybBefIAWpWZ2Oc+enlvSSVqg==}
+  skills@1.10.0:
+    resolution: {integrity: sha512-GCi3k1IoaJuRlra9ebby+ANYphAnkBiehRm6ql+FIGA33pM6cLGTWLyrzC+Pxt5HIT95q5o92niW8B0oKWM2fQ==}
     engines: {node: '>=22.20.0'}
     hasBin: true
 
@@ -22790,9 +22790,9 @@ snapshots:
     dependencies:
       fast-xml-parser: 5.11.2
 
-  skills@1.9.0:
+  skills@1.10.0:
     dependencies:
-      nostics: 1.3.0
+      nostics: 1.4.0
       tar: 7.5.22
       yaml: 2.9.1
 
