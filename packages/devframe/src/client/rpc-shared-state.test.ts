@@ -91,6 +91,82 @@ describe('initial shared-state snapshots', () => {
     expect(setCalls[0]?.[1]).toEqual({ count: 2, localDefault: true })
   })
 
+  it('replaces the pending value with the defaults when the key is missing', async () => {
+    const { host, snapshot, setCalls } = setup()
+    const initialValue = { count: 0 }
+    const state = await host.get('k', { initialValue })
+    snapshot.resolve(undefined)
+    await snapshot.promise
+    expect(state.value()).not.toBe(initialValue)
+    expect(state.value()).toEqual(initialValue)
+    expect(setCalls).toEqual([])
+  })
+
+  it('forwards local edits triggered by broadcasts without echoing the broadcasts', async () => {
+    const { host, snapshot, handlers, setCalls } = setup()
+    const state = await host.get('k', {
+      initialValue: { count: 0 },
+    })
+    snapshot.resolve({ count: 0 })
+    await snapshot.promise
+    state.on('updated', (value) => {
+      if (value.count === 2)
+        state.mutate(() => ({ count: 3 }))
+    })
+    handlers.get(DEVFRAME_EVENTS.broadcast.clientStateUpdated)!('k', { count: 1 }, 'full')
+    expect(state.value()).toEqual({ count: 1 })
+    handlers.get(DEVFRAME_EVENTS.broadcast.clientStatePatch)!('k', [
+      {
+        op: 'replace',
+        path: ['count'],
+        value: 2,
+      },
+    ], 'patch')
+    expect(state.value()).toEqual({ count: 3 })
+    expect(setCalls.map(([, value]) => value)).toEqual([
+      { count: 3 },
+    ])
+  })
+
+  it('forwards a change to another key with the same sync ID', async () => {
+    const { host, snapshot, handlers, setCalls } = setup()
+    const initialValue = { count: 0 }
+    const source = await host.get('source', { initialValue })
+    const target = await host.get('target', { initialValue })
+    snapshot.resolve(initialValue)
+    await snapshot.promise
+    source.on('updated', (value, _, syncId) => target.mutate(() => value, syncId))
+    handlers.get(DEVFRAME_EVENTS.broadcast.clientStateUpdated)!('source', { count: 1 }, 'shared')
+    expect(setCalls).toEqual([
+      [
+        'target',
+        { count: 1 },
+        'shared',
+      ],
+    ])
+  })
+
+  it.each([
+    { snapshotValue: undefined, expected: 1 },
+    {
+      snapshotValue: { count: 2 },
+      expected: 2,
+    },
+  ])('uses the remote value after trust when available ($expected)', async ({ snapshotValue, expected }) => {
+    const { rpc, events, setCalls } = makeFakeRpc()
+    const snapshot = Promise.withResolvers<typeof snapshotValue>()
+    rpc.call = () => snapshot.promise
+    const state = await createRpcSharedStateClientHost(rpc).get('k', {
+      initialValue: { count: 0 },
+    })
+    state.mutate(() => ({ count: 1 }))
+    events.emit(DEVFRAME_EVENTS.client.isTrustedUpdated, true)
+    snapshot.resolve(snapshotValue)
+    await snapshot.promise
+    expect(state.value()).toEqual({ count: expected })
+    expect(setCalls).toEqual([])
+  })
+
   it('keeps an update received while the initial snapshot is pending', async () => {
     const { host, snapshot, handlers } = setup()
     const state = await host.get('k', {
