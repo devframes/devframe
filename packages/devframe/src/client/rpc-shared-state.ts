@@ -124,18 +124,16 @@ export function createRpcSharedStateClientHost(rpc: DevframeRpcClient): RpcShare
               // A pending read must not replace a newer update or a deleted state.
               if (sharedState.get(key) !== state || stateUpdated)
                 return
-              if (serverState === undefined) {
-                // Replace a pending placeholder, but keep edits made before trust.
-                if (Object.is(state.value(), options.initialValue))
-                  state.mutate(() => structuredClone(options.initialValue), initialSyncId)
-                return
-              }
-              state.mutate(() => mergeWithInitialValue(key, serverState), initialSyncId)
+              if (serverState !== undefined)
+                state.mutate(() => mergeWithInitialValue(key, serverState), initialSyncId)
+              rpc.events.emit(DEVFRAME_EVENTS.client.sharedStateInitialRead, key, 'resolved')
+            }, (error) => {
+              if (sharedState.get(key) === state && !stateUpdated)
+                rpc.events.emit(DEVFRAME_EVENTS.client.sharedStateInitialRead, key, 'rejected', error)
+              throw error
             })
             .catch((error) => {
               console.error('Error getting server state', error)
-              if (sharedState.get(key) === state && !stateUpdated)
-                rpc.events.emit(DEVFRAME_EVENTS.client.sharedStateInitialError, key, error)
             })
             .finally(stopTrackingUpdates)
           stateDisposers.set(key, registerSharedState(key, state, initialSyncId))

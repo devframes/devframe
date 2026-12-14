@@ -49,8 +49,8 @@ export interface RpcClientEvents {
    * was down / timed out. Useful for a global error feed or toast surface.
    */
   'rpc:error': (error: Error, method: string) => void
-  /** The background read for a shared state with an initial value failed before any update. */
-  'rpc:shared-state:initial-error': (key: string, error: unknown) => void
+  /** The first background read finished before any newer update. A missing key counts as resolved. */
+  'rpc:shared-state:initial-read': (key: string, status: 'resolved' | 'rejected', error?: unknown) => void
 }
 
 export interface DevframeRpcClientOptions extends SetupDevframeConnectionOptions {

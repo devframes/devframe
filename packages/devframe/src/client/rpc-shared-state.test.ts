@@ -77,12 +77,15 @@ describe('initial shared-state snapshots', () => {
   }
 
   it('reads a snapshot without writing it back to the node side', async () => {
-    const { host, snapshot, setCalls } = setup()
+    const { rpc, host, snapshot, setCalls } = setup()
+    const onRead = vi.fn()
+    rpc.events.on(DEVFRAME_EVENTS.client.sharedStateInitialRead, onRead)
     const state = await host.get('k', {
       initialValue: { count: 0, localDefault: true },
     })
     snapshot.resolve({ count: 1 })
     await snapshot.promise
+    expect(onRead).toHaveBeenCalledExactlyOnceWith('k', 'resolved')
     expect(state.value()).toEqual({ count: 1, localDefault: true })
     expect(setCalls).toEqual([])
     state.mutate((draft) => {
@@ -93,8 +96,8 @@ describe('initial shared-state snapshots', () => {
 
   it('reports a failed initial read only for a key still waiting for data', async () => {
     const { rpc, host, handlers, snapshot, setCalls } = setup()
-    const onError = vi.fn()
-    rpc.events.on(DEVFRAME_EVENTS.client.sharedStateInitialError, onError)
+    const onRead = vi.fn()
+    rpc.events.on(DEVFRAME_EVENTS.client.sharedStateInitialRead, onRead)
     await host.get('pending', { initialValue: {} })
     await host.get('updated', { initialValue: {} })
     await host.get('deleted', { initialValue: {} })
@@ -106,7 +109,7 @@ describe('initial shared-state snapshots', () => {
     try {
       snapshot.reject(error)
       await expect(snapshot.promise).rejects.toBe(error)
-      expect(onError).toHaveBeenCalledExactlyOnceWith('pending', error)
+      expect(onRead).toHaveBeenCalledExactlyOnceWith('pending', 'rejected', error)
       expect(setCalls).toEqual([])
     }
     finally {
@@ -114,14 +117,22 @@ describe('initial shared-state snapshots', () => {
     }
   })
 
-  it('replaces the pending value with the defaults when the key is missing', async () => {
-    const { host, snapshot, setCalls } = setup()
-    const initialValue = { count: 0 }
+  it('keeps local defaults without an update or error when the key is missing', async () => {
+    const { rpc, host, snapshot, setCalls } = setup()
+    const initialValue = {
+      format: (n: number) => String(n),
+    }
     const state = await host.get('k', { initialValue })
+    const updated = vi.fn()
+    const onRead = vi.fn()
+    state.on('updated', updated)
+    rpc.events.on(DEVFRAME_EVENTS.client.sharedStateInitialRead, onRead)
+
     snapshot.resolve(undefined)
     await snapshot.promise
-    expect(state.value()).not.toBe(initialValue)
-    expect(state.value()).toEqual(initialValue)
+    expect(onRead).toHaveBeenCalledExactlyOnceWith('k', 'resolved')
+    expect(state.value()).toBe(initialValue)
+    expect(updated).not.toHaveBeenCalled()
     expect(setCalls).toEqual([])
   })
 

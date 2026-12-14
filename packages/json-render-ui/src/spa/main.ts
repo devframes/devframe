@@ -38,14 +38,13 @@ async function main(): Promise<void> {
   // Discover every live view from the single view-index shared state, then
   // subscribe to each view's own state. The author never wires a view id into
   // the client; publishing a view is enough for it to appear here.
-  // The first snapshot replaces this exact object, even for an empty index.
   const pendingIndex: JsonRenderIndex = {}
   const indexRef = shallowRef(pendingIndex)
   const indexStatus = ref<'pending' | 'resolved' | 'rejected'>('pending')
-  // A static read can fail before sharedState.get returns the state.
-  const stopListening = rpc.events.on(DEVFRAME_EVENTS.client.sharedStateInitialError, (key) => {
+  // The read can finish before get returns. A missing key leaves the default unchanged.
+  const stopListening = rpc.events.on(DEVFRAME_EVENTS.client.sharedStateInitialRead, (key, status) => {
     if (key === JSON_RENDER_INDEX_KEY) {
-      indexStatus.value = 'rejected'
+      indexStatus.value = status
       stopListening()
     }
   })

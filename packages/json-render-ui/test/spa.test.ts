@@ -188,7 +188,7 @@ describe('standalone JSON Render SPA', () => {
   it('ignores failure of a different state while the index is pending', async () => {
     const snapshot = Promise.withResolvers<JsonRenderIndex>()
     const spa = await start(snapshot.promise)
-    spa.events.emit(DEVFRAME_EVENTS.client.sharedStateInitialError, 'other', new Error('Unrelated read'))
+    spa.events.emit(DEVFRAME_EVENTS.client.sharedStateInitialRead, 'other', 'rejected', new Error('Unrelated read'))
     await setImmediate()
     expect(spa.content()).toBe('Loading…')
     snapshot.resolve(index('main'))
