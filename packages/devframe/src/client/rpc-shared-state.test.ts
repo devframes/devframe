@@ -1,5 +1,5 @@
 import { createEventEmitter } from 'devframe/utils/events'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { DEVFRAME_EVENTS } from '../events'
 import { createRpcSharedStateClientHost } from './rpc-shared-state'
 
@@ -89,6 +89,29 @@ describe('initial shared-state snapshots', () => {
       draft.count = 2
     })
     expect(setCalls[0]?.[1]).toEqual({ count: 2, localDefault: true })
+  })
+
+  it('reports a failed initial read only for a key still waiting for data', async () => {
+    const { rpc, host, handlers, snapshot, setCalls } = setup()
+    const onError = vi.fn()
+    rpc.events.on(DEVFRAME_EVENTS.client.sharedStateInitialError, onError)
+    await host.get('pending', { initialValue: {} })
+    await host.get('updated', { initialValue: {} })
+    await host.get('deleted', { initialValue: {} })
+    handlers.get(DEVFRAME_EVENTS.broadcast.clientStateUpdated)!('updated', { count: 1 }, 'newer')
+    host.delete('deleted')
+
+    const error = new Error('Snapshot unavailable')
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      snapshot.reject(error)
+      await expect(snapshot.promise).rejects.toBe(error)
+      expect(onError).toHaveBeenCalledExactlyOnceWith('pending', error)
+      expect(setCalls).toEqual([])
+    }
+    finally {
+      log.mockRestore()
+    }
   })
 
   it('replaces the pending value with the defaults when the key is missing', async () => {

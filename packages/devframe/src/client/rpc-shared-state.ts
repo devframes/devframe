@@ -134,6 +134,8 @@ export function createRpcSharedStateClientHost(rpc: DevframeRpcClient): RpcShare
             })
             .catch((error) => {
               console.error('Error getting server state', error)
+              if (sharedState.get(key) === state && !stateUpdated)
+                rpc.events.emit(DEVFRAME_EVENTS.client.sharedStateInitialError, key, error)
             })
             .finally(stopTrackingUpdates)
           stateDisposers.set(key, registerSharedState(key, state, initialSyncId))

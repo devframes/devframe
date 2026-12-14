@@ -3,6 +3,7 @@ import type { ActionBridgeRpc } from '../action-bridge'
 import FeedbackSpinner from '@antfu/design/components/Feedback/FeedbackSpinner.vue'
 import { JSON_RENDER_INDEX_KEY } from '@devframes/json-render'
 import { connectDevframe } from 'devframe/client'
+import { DEVFRAME_EVENTS } from 'devframe/constants'
 import { computed, createApp, defineComponent, h, ref, shallowReactive, shallowRef, watch } from 'vue'
 import { JsonRenderView } from '../renderer'
 // The Tailwind preflight, imported first so `virtual:uno.css` utilities win
@@ -39,11 +40,28 @@ async function main(): Promise<void> {
   // the client; publishing a view is enough for it to appear here.
   // The first snapshot replaces this exact object, even for an empty index.
   const pendingIndex: JsonRenderIndex = {}
-  const indexState = await rpc.sharedState.get<JsonRenderIndex>(JSON_RENDER_INDEX_KEY, { initialValue: pendingIndex })
-  const indexRef = shallowRef(indexState.value())
-  indexState.on('updated', (index) => {
-    indexRef.value = index
+  const indexRef = shallowRef(pendingIndex)
+  const indexStatus = ref<'pending' | 'resolved' | 'rejected'>('pending')
+  // A static read can fail before sharedState.get returns the state.
+  const stopListening = rpc.events.on(DEVFRAME_EVENTS.client.sharedStateInitialError, (key) => {
+    if (key === JSON_RENDER_INDEX_KEY) {
+      indexStatus.value = 'rejected'
+      stopListening()
+    }
   })
+
+  function showIndex(index: JsonRenderIndex) {
+    if (indexStatus.value === 'pending')
+      stopListening()
+    indexRef.value = index
+    indexStatus.value = 'resolved'
+  }
+
+  const indexState = await rpc.sharedState.get<JsonRenderIndex>(JSON_RENDER_INDEX_KEY, { initialValue: pendingIndex })
+  const current = indexState.value()
+  if (current !== pendingIndex)
+    showIndex(current)
+  indexState.on('updated', showIndex)
 
   const App = defineComponent({
     name: 'JsonRenderSpa',
@@ -95,7 +113,9 @@ async function main(): Promise<void> {
       }
 
       return () => {
-        if (indexRef.value === pendingIndex) {
+        if (indexStatus.value === 'rejected')
+          return h('div', { class: surface, role: 'alert' }, 'Could not load JSON-render views.')
+        if (indexStatus.value === 'pending') {
           return h('div', { class: surface }, [
             h(FeedbackSpinner),
             'Loading…',

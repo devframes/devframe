@@ -119,6 +119,7 @@ export interface RpcClientEvents {
   'connection:status': (_: DevframeConnectionStatus, _: DevframeConnectionStatus) => void;
   'connection:error': (_: Error) => void;
   'rpc:error': (_: Error, _: string) => void;
+  'rpc:shared-state:initial-error': (_: string, _: unknown) => void;
 }
 export interface RpcStreamingClientHost {
   subscribe: <T = unknown>(_: string, _: string, _?: StreamingSubscribeOptions) => StreamReader<T>;

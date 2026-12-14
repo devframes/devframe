@@ -60,7 +60,7 @@ function index(id: string): JsonRenderIndex {
   }
 }
 
-async function start(snapshot: JsonRenderIndex | undefined | Promise<JsonRenderIndex | undefined>, { trusted = true, backend = 'websocket' } = {}) {
+async function start(snapshot: JsonRenderIndex | Error | Promise<JsonRenderIndex | undefined>, { trusted = true, backend = 'websocket' } = {}) {
   vi.resetModules()
   const root = new TestNode()
   vi.stubGlobal('document', {
@@ -85,9 +85,11 @@ async function start(snapshot: JsonRenderIndex | undefined | Promise<JsonRenderI
   function send(method: string, key: string) {
     calls.push([method, key])
     if (method === 'devframe:rpc:server-state:get') {
-      return Promise.resolve(key === JSON_RENDER_INDEX_KEY
-        ? snapshot
-        : { root: key, elements: {} })
+      if (key !== JSON_RENDER_INDEX_KEY)
+        return Promise.resolve({ root: key, elements: {} })
+      return snapshot instanceof Error
+        ? Promise.reject(snapshot)
+        : Promise.resolve(snapshot)
     }
   }
   const rpc = {
@@ -108,6 +110,7 @@ async function start(snapshot: JsonRenderIndex | undefined | Promise<JsonRenderI
   await setImmediate()
 
   return {
+    events,
     content: () => root.content(),
     counts(key: string) {
       const methods = calls.filter(([, k]) => k === key).map(([method]) => method)
@@ -128,6 +131,7 @@ async function start(snapshot: JsonRenderIndex | undefined | Promise<JsonRenderI
 }
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.doUnmock('devframe/client')
   vi.doUnmock('vue')
@@ -148,6 +152,60 @@ describe('standalone JSON Render SPA', () => {
     snapshot.resolve(value)
     await setImmediate()
     expect(spa.content()).toBe('No JSON-render views registered.')
+    expect(spa.counts(JSON_RENDER_INDEX_KEY)).toEqual({ reads: 1, subscriptions: 1, writes: 0 })
+  })
+
+  it.each(['websocket', 'static'])('shows a failed index read on %s without retrying or writing', async (backend) => {
+    const snapshot = Promise.withResolvers<JsonRenderIndex>()
+    const spa = await start(snapshot.promise, { backend })
+    expect(spa.content()).toBe('Loading…')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    snapshot.reject(new Error('Snapshot unavailable'))
+    await setImmediate()
+    expect(spa.content()).toBe('Could not load JSON-render views.')
+
+    if (backend === 'websocket') {
+      spa.update(index('recovered'), 'recovery')
+      await setImmediate()
+      expect(spa.content()).toBe('recovered (live)')
+    }
+    expect(spa.counts(JSON_RENDER_INDEX_KEY)).toEqual({
+      reads: 1,
+      subscriptions: backend === 'static'
+        ? 0
+        : 1,
+      writes: 0,
+    })
+  })
+
+  it('handles an immediate rejection before the static index is available', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const spa = await start(new Error('Missing file'), { backend: 'static' })
+    expect(spa.content()).toBe('Could not load JSON-render views.')
+    expect(spa.counts(JSON_RENDER_INDEX_KEY)).toEqual({ reads: 1, subscriptions: 0, writes: 0 })
+  })
+
+  it('ignores failure of a different state while the index is pending', async () => {
+    const snapshot = Promise.withResolvers<JsonRenderIndex>()
+    const spa = await start(snapshot.promise)
+    spa.events.emit(DEVFRAME_EVENTS.client.sharedStateInitialError, 'other', new Error('Unrelated read'))
+    await setImmediate()
+    expect(spa.content()).toBe('Loading…')
+    snapshot.resolve(index('main'))
+    await setImmediate()
+    expect(spa.content()).toBe('main (live)')
+  })
+
+  it('keeps a live index when the initial read fails later', async () => {
+    const snapshot = Promise.withResolvers<JsonRenderIndex>()
+    const spa = await start(snapshot.promise)
+    spa.update(index('new'), 'first')
+    await setImmediate()
+    expect(spa.content()).toBe('new (live)')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    snapshot.reject(new Error('Read timed out'))
+    await setImmediate()
+    expect(spa.content()).toBe('new (live)')
     expect(spa.counts(JSON_RENDER_INDEX_KEY)).toEqual({ reads: 1, subscriptions: 1, writes: 0 })
   })
 
