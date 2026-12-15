@@ -78,6 +78,14 @@ export interface SharedStateOptions<T> {
  */
 const MAX_SYNC_IDS = 1000
 
+let immerPatchesEnabled = false
+function ensureImmerPatches(): void {
+  if (immerPatchesEnabled)
+    return
+  immerPatchesEnabled = true
+  enableImmerPatches()
+}
+
 function rememberSyncId(syncIds: Set<string>, syncId: string): void {
   syncIds.add(syncId)
   if (syncIds.size > MAX_SYNC_IDS) {
@@ -97,25 +105,28 @@ export function createSharedState<T extends object>(
   // `mutate` uses `produceWithPatches` when patches are enabled, which requires
   // Immer's Patches plugin to be loaded up front (not only on `patch()`).
   if (enablePatches)
-    enableImmerPatches()
+    ensureImmerPatches()
 
   const events = createEventEmitter<SharedStateEvents<T>>()
   let state = options.initialValue
   const syncIds = new Set<string>()
+  const idPrefix = nanoid(8)
+  let nextSeq = 0
+  const nextSyncId = () => `${idPrefix}-${++nextSeq}`
 
   return {
     on: events.on,
     value: () => state as Immutable<T>,
-    patch: (patches: SharedStatePatch[], syncId = nanoid()) => {
+    patch: (patches: SharedStatePatch[], syncId = nextSyncId()) => {
       // Avoid loop syncs
       if (syncIds.has(syncId))
         return
-      enableImmerPatches()
+      ensureImmerPatches()
       state = applyPatches(state as Objectish, patches as Patch[]) as T
       rememberSyncId(syncIds, syncId)
       events.emit('updated', state, undefined, syncId)
     },
-    mutate: (fn, syncId = nanoid()) => {
+    mutate: (fn, syncId = nextSyncId()) => {
       // Avoid loop syncs
       if (syncIds.has(syncId))
         return
