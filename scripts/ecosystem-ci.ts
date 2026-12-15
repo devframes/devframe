@@ -1,10 +1,11 @@
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, relative, resolve, sep } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { defineDiagnostics } from 'devframe/utils/nostics'
+import { execSync } from 'tinyexec'
 import { isAlias, isMap, isScalar, parseDocument, visit } from 'yaml'
 
 const diagnostics = defineDiagnostics({
@@ -188,13 +189,11 @@ function readManifest(file: string): PackageManifest {
 
 function run(cmd: string, args: string[], cwd: string = rootDir): void {
   log(`$ ${cmd} ${args.join(' ')}  (in ${cwd})`)
-  const result = spawnSync(cmd, args, { cwd, stdio: 'inherit', shell: false })
-  if (result.error)
-    fail(`Command failed to spawn: ${cmd} ${args.join(' ')}: ${result.error.message}`)
-  if (result.signal)
-    fail(`Command terminated by signal ${result.signal}: ${cmd} ${args.join(' ')}`)
-  if (result.status !== 0)
-    fail(`Command failed (exit ${result.status ?? 'unknown'}): ${cmd} ${args.join(' ')}`)
+  execSync(cmd, args, {
+    nodePath: false,
+    throwOnError: true,
+    nodeOptions: { cwd, stdio: 'inherit' },
+  })
 }
 
 function log(msg: string): void {

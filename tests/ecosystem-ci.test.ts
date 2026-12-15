@@ -1,8 +1,9 @@
-import { execFileSync, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import process from 'node:process'
+import { execSync } from 'tinyexec'
 import { expect, it, onTestFinished } from 'vitest'
 import { parse } from 'yaml'
 
@@ -27,7 +28,11 @@ function fixture(overrides: string, extraFile = false) {
   writeFileSync(resolve(pkg, 'index.js'), 'module.exports = require("./marker")')
   writeFileSync(resolve(pkg, 'marker.js'), 'module.exports = "original"')
   writeFileSync(resolve(pkg, 'marker.json'), '"candidate"')
-  execFileSync('pnpm', ['pack', '--pack-destination', repo], { cwd: pkg })
+  execSync('pnpm', ['pack', '--pack-destination', repo], {
+    nodePath: false,
+    throwOnError: true,
+    nodeOptions: { cwd: pkg },
+  })
   if (extraFile)
     rmSync(resolve(pkg, 'marker.js'))
   else
