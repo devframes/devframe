@@ -1,6 +1,6 @@
 import { DEVFRAME_EVENTS } from 'devframe/constants'
 import { Window } from 'happy-dom'
-import { act, StrictMode, useLayoutEffect } from 'react'
+import { act, Activity, StrictMode, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { RpcProvider, useRpc, useRpcStatus } from '../src/client'
@@ -158,6 +158,33 @@ it('ignores status updates from the previous URL before its effect cleanup', asy
       { status: 'connecting', error: null },
     ])
   }
+  await act(async () => second.resolve())
+  expect(observe).toHaveBeenLastCalledWith(second.rpc, { status: 'connected', error: null })
+})
+
+it('never exposes a closed connection when Activity shows the provider again', async () => {
+  const first = connection()
+  const second = connection()
+  function Reader() {
+    const rpc = useRpc()
+    const status = useRpcStatus()
+    useLayoutEffect(() => {
+      observe(rpc, status)
+    })
+    return null
+  }
+  function show(mode: 'visible' | 'hidden') {
+    act(() => root.render(<Activity mode={mode}><RpcProvider><Reader /></RpcProvider></Activity>))
+  }
+
+  show('visible')
+  await act(async () => first.resolve())
+  expect(observe).toHaveBeenLastCalledWith(first.rpc, { status: 'connected', error: null })
+  show('hidden')
+  expect(first.rpc.close).toHaveBeenCalledOnce()
+  observe.mockClear()
+  show('visible')
+  expect(observe).toHaveBeenNthCalledWith(1, null, { status: 'connecting', error: null })
   await act(async () => second.resolve())
   expect(observe).toHaveBeenLastCalledWith(second.rpc, { status: 'connected', error: null })
 })

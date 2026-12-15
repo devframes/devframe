@@ -88,6 +88,8 @@ export function RpcProvider({
         sync()
         cleanup.push(client.events.on(DEVFRAME_EVENTS.client.connectionStatus, sync))
         cleanup.push(client.events.on(DEVFRAME_EVENTS.client.connectionError, sync))
+        // Activity preserves state when it hides the provider and stops its effects.
+        cleanup.push(() => publish(INITIAL))
         cleanup.push(() => client.close?.())
       },
       (err: unknown) => {
