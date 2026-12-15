@@ -1,5 +1,6 @@
 import type { DevframeRpcConnection, WsOriginRegistry } from 'devframe/rpc/transports/ws-server'
 import type { ConnectionMeta, DevframeNodeContext, DevframeNodeRpcSession, DevframeNodeRpcSessionMeta, DevframeStorageScope } from 'devframe/types'
+import type { H3 } from 'h3'
 import type { Buffer } from 'node:buffer'
 import type { IncomingMessage, Server as NodeHttpServer, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
@@ -11,10 +12,7 @@ import type { DevframeDefinition, DevframeSetupInfo, DevframeSseOptions, Devfram
 import type { StaticAssetsSource } from '../types/remote-assets'
 import type { ResolvedMcpConfig } from './_shared'
 import process from 'node:process'
-import { resolveStaticAssetsSource } from 'devframe/utils/remote-assets'
-import { mountStaticHandler } from 'devframe/utils/serve-static'
 import { joinURL, withoutLeadingSlash } from 'devframe/utils/url'
-import { H3 } from 'h3'
 import { resolve } from 'pathe'
 import { DEVFRAME_CONNECTION_META_FILENAME, DEVFRAME_MCP_ROUTE } from '../constants'
 import { importAgenticMcp } from '../node/agentic'
@@ -22,8 +20,7 @@ import { createHostContext } from '../node/context'
 import { diagnostics } from '../node/diagnostics'
 import { createH3DevframeHost } from '../node/host-h3'
 import { createInstanceShell, resolveInstanceRegister } from '../node/instance-shell'
-import { loadAutoMcpAdapter, normalizeBasePath, resolveMcpConfig } from './_shared'
-import { resolveDevServerPort } from './dev'
+import { loadAutoMcpAdapter, normalizeBasePath, resolveDevServerPort, resolveMcpConfig } from './_shared'
 
 export interface InitDevframeOptions {
   /**
@@ -259,12 +256,12 @@ export function initDevframe(
   const distDir = options.distDir === false
     ? undefined
     : options.distDir ?? def.clientAssets
-  const app = options.app ?? new H3()
   const host = options.host ?? def.cli?.host ?? 'localhost'
+  let mountStatic: typeof import('devframe/utils/serve-static').mountStaticHandler | undefined
 
   const shell = createInstanceShell<DevframeNodeContext>({
     base,
-    app,
+    app: options.app,
     host,
     origin: options.origin,
     /**
@@ -288,6 +285,9 @@ export function initDevframe(
     },
 
     async init(api) {
+      const app = api.app
+      const { mountStaticHandler } = await import('devframe/utils/serve-static')
+      mountStatic = mountStaticHandler
       const h3Host = createH3DevframeHost({
         origin: () => api.origin() ?? 'http://localhost',
         appName: def.id,
@@ -327,17 +327,26 @@ export function initDevframe(
       }
     },
 
-    mount(context, meta) {
+    async mount(context, meta, api) {
+      const app = api.app
       // Discovery meta before the SPA mount so its SPA-fallback can't swallow
       // the route; both sit at the SPA root for relative `./__connection.json`
       // fetches.
       app.use(joinURL(base, DEVFRAME_CONNECTION_META_FILENAME), () => meta)
 
       if (distDir) {
-        const source = resolveStaticAssetsSource(distDir, context.host.getStorageDir('project'), def.importMetaUrl)
-        mountStaticHandler(app, base, typeof source === 'string'
-          ? resolve(source)
-          : source)
+        let source: string | Awaited<ReturnType<typeof import('devframe/utils/remote-assets').resolveStaticAssetsSource>>
+        if (typeof distDir === 'string') {
+          source = resolve(distDir)
+        }
+        else {
+          const { resolveStaticAssetsSource } = await import('devframe/utils/remote-assets')
+          const resolved = resolveStaticAssetsSource(distDir, context.host.getStorageDir('project'), def.importMetaUrl)
+          source = typeof resolved === 'string'
+            ? resolve(resolved)
+            : resolved
+        }
+        mountStatic!(app, base, source)
       }
     },
   })

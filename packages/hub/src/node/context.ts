@@ -187,7 +187,8 @@ export async function createHubContext(options: CreateHubContextOptions): Promis
   // nothing re-registers it. Re-project every dock when the endpoint
   // resolves or tears down so it isn't left stale.
   getInternalContext(context).onWsEndpointChange(refreshDocks)
-  docksSharedState.mutate(() => docks.values())
+  if (docks.views.size > 0)
+    docksSharedState.mutate(() => docks.values())
 
   // Cross-iframe dock activation is a discrete user intent, so it fires
   // immediately (no debounce, which could coalesce two requests): as a live
@@ -237,7 +238,8 @@ export async function createHubContext(options: CreateHubContextOptions): Promis
   commands.events.on(HUB_EVENTS.bus.commandsRegistered, syncCommands)
   commands.events.on(HUB_EVENTS.bus.commandsUnregistered, syncCommands)
 
-  commandsSharedState.mutate(() => commands.list())
+  if (commands.commands.size > 0)
+    commandsSharedState.mutate(() => commands.list())
 
   return context
 }

@@ -12,20 +12,21 @@ import type { DevframeAuthHandler } from './auth'
 import type { RpcFunctionsHostImpl } from './host-functions'
 import type { DevframeInstanceRecord, DevframeInstanceRegistration } from './instance-registry'
 import type { ContextRpcServer } from './rpc-core'
-import { createServer } from 'node:http'
 import process from 'node:process'
-import { Server as TlsServer } from 'node:tls'
 import { validateOriginCandidate } from 'devframe/utils/origin'
 import { joinURL, withLeadingSlash, withoutLeadingSlash, withoutTrailingSlash } from 'devframe/utils/url'
-import { defineHandler, fromNodeHandler, H3 as H3App, toNodeHandler } from 'h3'
 import { DEVFRAME_SSE_ROUTE, DEVFRAME_WS_ROUTE } from '../constants'
-import { createInteractiveAuth } from '../recipes/interactive-auth'
 import { diagnostics } from './diagnostics'
 import { DevframeTracingHostImpl } from './host-tracing'
 import { getInternalContext } from './hub-internals/context'
-import { listenWithLoopbackTwin } from './listen'
 import { detectServerRuntime } from './runtime'
 import { formatHostForUrl, normalizeHttpServerUrl } from './utils'
+
+type H3Module = typeof import('h3')
+let h3Promise: Promise<H3Module> | undefined
+function loadH3(): Promise<H3Module> {
+  return h3Promise ??= import('h3')
+}
 
 /**
  * The live handle for a bound HTTP + WebSocket RPC server: what the
@@ -99,9 +100,18 @@ function websocketConnectionMeta(rpcHost: RpcFunctionsHostImpl, path: string | u
 async function bindHttpAndWs(options: BindHttpAndWsOptions): Promise<StartedServer> {
   const { context, port, core } = options
   const bindHost = options.host
-  const app = new H3App()
   const ownsHttpServer = !options.server
-  const httpServer = options.server ?? createServer(toNodeHandler(app))
+  const [{ H3: H3App, toNodeHandler }, httpMod, tlsMod] = await Promise.all([
+    loadH3(),
+    ownsHttpServer
+      ? import('node:http')
+      : undefined,
+    ownsHttpServer
+      ? undefined
+      : import('node:tls'),
+  ])
+  const app = new H3App()
+  const httpServer = options.server ?? httpMod!.createServer(toNodeHandler(app))
   const rpcHost = context.rpc as RpcFunctionsHostImpl
   const websocket = options.websocket !== false
 
@@ -124,6 +134,7 @@ async function bindHttpAndWs(options: BindHttpAndWsOptions): Promise<StartedServ
   let closeLoopbackTwin = async (): Promise<void> => {}
   if (ownsHttpServer) {
     try {
+      const { listenWithLoopbackTwin } = await import('./listen')
       closeLoopbackTwin = await listenWithLoopbackTwin(httpServer, port, bindHost)
     }
     catch (error) {
@@ -152,7 +163,7 @@ async function bindHttpAndWs(options: BindHttpAndWsOptions): Promise<StartedServ
     const bound = httpServer.address()
     if (!bound || typeof bound === 'string')
       return
-    const scheme = httpServer instanceof TlsServer
+    const scheme = tlsMod && httpServer instanceof tlsMod.Server
       ? 'wss'
       : 'ws'
     wsUrl = `${scheme}://${formatHostForUrl(bindHost)}:${bound.port}${options.path ?? ''}`
@@ -246,6 +257,7 @@ async function bindNativeHttpAndWs(
 ): Promise<StartedServer> {
   const { context, port, core } = options
   const bindHost = options.host
+  const { H3: H3App } = await loadH3()
   const app = new H3App()
   const rpcHost = context.rpc as RpcFunctionsHostImpl
   const wsPath = options.path
@@ -543,7 +555,7 @@ export function createInstanceShell<TContext extends DevframeNodeContext>(
 ): InstanceShell<TContext> {
   const base = options.base
   const baseNoSlash = withoutTrailingSlash(base)
-  const app = options.app ?? new H3App()
+  let app: H3 | undefined = options.app
 
   // Bun/Deno drive WebSockets through a native `fetch`-upgrade server;
   // crossws's Node adapter throws off Node. Owned-server tiers use the
@@ -679,10 +691,10 @@ export function createInstanceShell<TContext extends DevframeNodeContext>(
    * that no route answers goes to the host's `next` instead of h3's 404, so
    * the host app (e.g. Vite with the bridge) keeps serving its own pages.
    */
-  function mountHostFallthrough(): void {
+  function mountHostFallthrough(h3: H3Module): void {
     if (base !== '/')
       return
-    app.use((event, next) => {
+    app!.use((event, next) => {
       if (event.context.matchedRoute)
         return next()
       const nodeReq = event.runtime?.node?.req
@@ -691,7 +703,7 @@ export function createInstanceShell<TContext extends DevframeNodeContext>(
         return next()
       hostFallthrough.delete(nodeReq)
       // Resolves once the host stack has sent its own response.
-      return fromNodeHandler((_req, _res, _next) => hostNext())(event)
+      return h3.fromNodeHandler((_req, _res, _next) => hostNext())(event)
     })
   }
 
@@ -703,7 +715,9 @@ export function createInstanceShell<TContext extends DevframeNodeContext>(
 
   const api: InstanceShellApi = {
     base,
-    app,
+    get app() {
+      return app!
+    },
     origin: currentOrigin,
     ownTracing(tracing) {
       if (tracing instanceof DevframeTracingHostImpl)
@@ -718,7 +732,7 @@ export function createInstanceShell<TContext extends DevframeNodeContext>(
    * tier has no local transport to gate (the server behind `ws.url` owns
    * auth) so it resolves to nothing.
    */
-  function resolveAuth(): boolean | DevframeAuthHandler {
+  async function resolveAuth(): Promise<boolean | DevframeAuthHandler> {
     if (options.auth === false)
       return false
     if (typeof options.auth === 'function') {
@@ -729,6 +743,7 @@ export function createInstanceShell<TContext extends DevframeNodeContext>(
       authHandler = options.auth
       return options.auth
     }
+    const { createInteractiveAuth } = await import('../recipes/interactive-auth')
     authHandler = createInteractiveAuth(ctx)
     return authHandler
   }
@@ -824,7 +839,7 @@ export function createInstanceShell<TContext extends DevframeNodeContext>(
       started = {
         origin: currentOrigin() ?? '',
         port: 0,
-        app,
+        app: app!,
         ws: undefined,
         rpcGroup: core.rpcGroup,
         connectionMeta: () => meta ?? options.onMetaUnavailable(),
@@ -870,13 +885,15 @@ export function createInstanceShell<TContext extends DevframeNodeContext>(
   }
 
   async function init(): Promise<void> {
+    const h3 = await loadH3()
+    app ??= new h3.H3()
     const result = await options.init(api)
     ctx = result.context
     dispose = result.dispose
 
     resolvedAuth = tier === 'external'
       ? false
-      : resolveAuth()
+      : await resolveAuth()
 
     // The WebSocket binding. `ws.url`, when set alongside a local binding,
     // overrides only the *advertisement*: the tunnel pattern, where a relay
@@ -894,7 +911,7 @@ export function createInstanceShell<TContext extends DevframeNodeContext>(
     // existing surface (owned server, shared server, `handler` /
     // `nodeMiddleware`), and the transport only loads on first use.
     if (sseEnabled) {
-      app.use(sseRoutePath, defineHandler(async event =>
+      app.use(sseRoutePath, h3.defineHandler(async event =>
         respondWith(event, await (await ensureSse()).handler(event.req))))
     }
 
@@ -932,7 +949,7 @@ export function createInstanceShell<TContext extends DevframeNodeContext>(
     await options.mount?.(ctx, meta, api)
 
     // Last in the chain, after every route the instance mounts.
-    mountHostFallthrough()
+    mountHostFallthrough(h3)
 
     // A pinned origin means the registry record needn't wait for a first
     // request.
@@ -977,7 +994,7 @@ export function createInstanceShell<TContext extends DevframeNodeContext>(
   async function handleRequest(request: Request): Promise<Response> {
     await initPromise
     noteOrigin(new URL(request.url).origin)
-    const response = await app.fetch(request)
+    const response = await app!.fetch(request)
     // Normalize a miss to a bare 404: an unmounted path falls through to
     // h3's default JSON-error handler, but for an asset host a body-less
     // 404 is cleaner and matches a plain static server.
@@ -1011,7 +1028,7 @@ export function createInstanceShell<TContext extends DevframeNodeContext>(
         }
         if (!nodeHandler) {
           const { toNodeHandler } = await import('h3/node')
-          nodeHandler = toNodeHandler(app)
+          nodeHandler = toNodeHandler(app!)
         }
         if (next && base === '/')
           hostFallthrough.set(req, () => next())
