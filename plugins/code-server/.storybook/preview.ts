@@ -1,4 +1,5 @@
 import type { Decorator, Preview } from '@storybook/vue3-vite'
+import '@ui-sdk/core/layer.css'
 import 'virtual:uno.css'
 import '@antfu/design/styles.css'
 import '../app/style.css'

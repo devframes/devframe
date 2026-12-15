@@ -1,11 +1,21 @@
 import type { DevframeRpcClient } from 'devframe/client'
+import { createAgent, registerTools } from '@ui-sdk/svelte/agent'
 import { connectDevframe } from 'devframe/client'
 import { mount, unmount } from 'svelte'
 import App from './App.svelte'
-
+import '@ui-sdk/core/layer.css'
 import 'virtual:uno.css'
 import '@antfu/design/styles.css'
 import './styles.css'
+
+let agent: ReturnType<typeof createAgent> | undefined
+
+function getAgent(): ReturnType<typeof createAgent> {
+  agent ??= createAgent({
+    allow: step => !step.confirm,
+  })
+  return agent
+}
 
 export interface MountTerminalsOptions {
   rpc?: DevframeRpcClient
@@ -23,6 +33,13 @@ export async function mountTerminals(
 ): Promise<TerminalsHandle> {
   const rpc = options.rpc ?? await connectDevframe()
 
+  const activeAgent = getAgent()
+  const unregisterAgentTools = typeof document !== 'undefined'
+    ? registerTools(activeAgent, {
+        allow: step => !step.confirm,
+      })
+    : () => {}
+
   const app = mount(App, {
     target: container,
     props: {
@@ -34,6 +51,7 @@ export async function mountTerminals(
   return {
     rpc,
     dispose() {
+      unregisterAgentTools()
       unmount(app)
     },
   }
