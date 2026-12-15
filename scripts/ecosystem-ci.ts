@@ -21,7 +21,7 @@ function fail(reason: string): never {
   throw diagnostics.DF0087({ reason })
 }
 
-const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const rootDir = resolve(import.meta.dirname, '..')
 const ecosystemDir = resolve(rootDir, '.ecosystem')
 const devtoolsDir = resolve(ecosystemDir, 'devtools')
 
@@ -129,10 +129,15 @@ function patchWorkspace(tarball: string): void {
 
   // Move the shared version to its first use so later aliases still resolve.
   if (isScalar(previous) && previous.anchor) {
+    let moved = false
     visit(doc, {
       Alias(_, alias) {
-        if (alias.resolve(doc) === previous)
-          return previous.clone() as typeof previous
+        if (moved)
+          return visit.BREAK
+        if (alias.source === previous.anchor && alias.resolve(doc) === previous) {
+          moved = true
+          return previous
+        }
       },
     })
   }
@@ -149,7 +154,8 @@ function packageFiles(dir: string): string[] {
 
 function verifyDevframe(tarball: string): void {
   const consumer = resolve(devtoolsDir, 'packages/core')
-  if (!readManifest(resolve(consumer, 'package.json')).dependencies?.devframe)
+  const manifest = resolve(consumer, 'package.json')
+  if (!readManifest(manifest).dependencies?.devframe)
     fail('Expected packages/core to depend on devframe.')
 
   // A fresh Node process avoids the tsx path aliases in this repository.
@@ -158,7 +164,7 @@ function verifyDevframe(tarball: string): void {
     '-e',
     'process.stdout.write(import.meta.resolve("devframe"))',
   ], { cwd: consumer, encoding: 'utf8' }))
-  const installed = dirname(createRequire(resolve(consumer, 'package.json')).resolve('devframe/package.json'))
+  const installed = dirname(createRequire(manifest).resolve('devframe/package.json'))
   if (!installed.startsWith(devtoolsDir + sep) || !entry.startsWith(installed + sep))
     fail(`Unexpected devframe entry at ${entry} for packages/core.`)
 
@@ -187,7 +193,7 @@ function readManifest(file: string): PackageManifest {
   return JSON.parse(readFileSync(file, 'utf8')) as PackageManifest
 }
 
-function run(cmd: string, args: string[], cwd: string = rootDir): void {
+function run(cmd: string, args: string[], cwd: string): void {
   log(`$ ${cmd} ${args.join(' ')}  (in ${cwd})`)
   execSync(cmd, args, {
     nodePath: false,
@@ -201,12 +207,11 @@ function log(msg: string): void {
 }
 
 main().catch((err) => {
-  if (err?.code !== 'DF0087') {
-    diagnostics.DF0087({
-      reason: err instanceof Error
-        ? err.message
-        : String(err),
-    }, { method: 'error' })
-  }
   process.exitCode = 1
+  if (err?.code === 'DF0087')
+    return
+  const reason = err instanceof Error
+    ? err.message
+    : String(err)
+  diagnostics.DF0087({ reason }, { method: 'error' })
 })
