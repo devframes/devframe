@@ -75,13 +75,17 @@ export interface DevframeInternalContext {
 export const internalContextMap = new WeakMap<DevframeNodeContext, DevframeInternalContext>()
 
 export function getInternalContext(context: DevframeNodeContext): DevframeInternalContext {
-  if (!internalContextMap.has(context)) {
-    const storage = createStorage<InternalAnonymousAuthStorage>({
-      filepath: join(context.host.getStorageDir('global'), 'auth.json'),
-      initialValue: {
-        trusted: {},
-      },
-    })
+  let internalContext = internalContextMap.get(context)
+  if (!internalContext) {
+    let authStorage: SharedState<InternalAnonymousAuthStorage> | undefined
+    function getAuthStorage(): SharedState<InternalAnonymousAuthStorage> {
+      return authStorage ??= createStorage<InternalAnonymousAuthStorage>({
+        filepath: join(context.host.getStorageDir('global'), 'auth.json'),
+        initialValue: {
+          trusted: {},
+        },
+      })
+    }
     const remoteTokens = new Map<string, RemoteTokenRecord>()
     const wsEndpointListeners = new Set<() => void>()
 
@@ -91,13 +95,15 @@ export function getInternalContext(context: DevframeNodeContext): DevframeIntern
       void revokeActiveConnectionsForToken(context, token)
     }
 
-    const internalContext: DevframeInternalContext = {
+    internalContext = {
       storage: {
-        auth: storage,
+        get auth() {
+          return getAuthStorage()
+        },
       },
-      revokeAuthToken: (token: string) => revokeAuthToken(context, storage, token),
+      revokeAuthToken: (token: string) => revokeAuthToken(context, getAuthStorage(), token),
       setWsEndpoint(endpoint) {
-        internalContext.wsEndpoint = endpoint
+        internalContext!.wsEndpoint = endpoint
         for (const listener of wsEndpointListeners) listener()
       },
       onWsEndpointChange(cb) {
@@ -131,5 +137,5 @@ export function getInternalContext(context: DevframeNodeContext): DevframeIntern
     }
     internalContextMap.set(context, internalContext)
   }
-  return internalContextMap.get(context)!
+  return internalContext
 }

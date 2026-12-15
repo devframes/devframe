@@ -64,6 +64,8 @@ interface SseSession {
   channel?: ChannelOptions
   /** birpc's inbound-message handler, registered via the channel's `on`. */
   onMessage?: (data: string) => void
+  /** Decode an inbound POST frame once and stash it for birpc's immediate `deserialize`. */
+  peekInbound: (frame: string) => { t?: string, i?: string }
   /** Parked `POST` responses, keyed by the birpc request id they await. */
   parked: Map<string, (body: string | null) => void>
   closed: boolean
@@ -150,15 +152,39 @@ export function attachSseRpcTransport<
 
     function writeEvent(event: string, data: string): void {
       // SSE joins multi-line data on the receiving side; wire frames are
-      // single-line JSON text, but split defensively so an embedded newline
-      // can never break the framing.
+      // single-line JSON text, so take the direct fast path when there is no
+      // embedded newline and fall back to splitting defensively otherwise.
+      if (!data.includes('\n')) {
+        write(`event: ${event}\ndata: ${data}\n\n`)
+        return
+      }
       const body = data.split('\n').map(line => `data: ${line}`).join('\n')
       write(`event: ${event}\n${body}\n\n`)
     }
 
+    // Single-slot caches bridge `handlePost` → `channel.deserialize` and
+    // `channel.serialize` → `channel.post`, eliminating 2 of the 3 full wire
+    // parses per SSE request/response round-trip.
+    let cachedInboundRaw: string | undefined
+    let cachedInboundMsg: any
+    let cachedOutboundRaw: string | undefined
+    let cachedOutboundType: string | undefined
+    let cachedOutboundId: string | undefined
+
     const session: SseSession = {
       id,
       meta,
+      peekInbound: (frame: string) => {
+        try {
+          const msg = codec.deserialize(frame)
+          cachedInboundRaw = frame
+          cachedInboundMsg = msg
+          return { t: msg?.t, i: msg?.i }
+        }
+        catch {
+          return {}
+        }
+      },
       parked: new Map(),
       closed: false,
       close: () => {
@@ -202,11 +228,24 @@ export function attachSseRpcTransport<
         // A response to a client-initiated request completes the parked
         // POST that carried it; everything else (server-initiated calls,
         // events) streams down.
-        const { t, i } = peekRpcWireFrame(data)
-        if (t === 's' && i) {
-          const resolve = session.parked.get(i)
+        let t: string | undefined
+        let reqId: string | undefined
+        if (cachedOutboundRaw === data) {
+          t = cachedOutboundType
+          reqId = cachedOutboundId
+          cachedOutboundRaw = undefined
+          cachedOutboundType = undefined
+          cachedOutboundId = undefined
+        }
+        else {
+          const peeked = peekRpcWireFrame(data)
+          t = peeked.t
+          reqId = peeked.i
+        }
+        if (t === 's' && reqId) {
+          const resolve = session.parked.get(reqId)
           if (resolve) {
-            session.parked.delete(i)
+            session.parked.delete(reqId)
             resolve(data)
             return
           }
@@ -216,8 +255,22 @@ export function attachSseRpcTransport<
       on: (fn) => {
         session.onMessage = fn
       },
-      serialize: codec.serialize,
-      deserialize: codec.deserialize,
+      serialize: (msg: any) => {
+        const data = codec.serialize(msg)
+        cachedOutboundRaw = data
+        cachedOutboundType = msg?.t
+        cachedOutboundId = msg?.i
+        return data
+      },
+      deserialize: (raw: string) => {
+        if (cachedInboundRaw === raw) {
+          const msg = cachedInboundMsg
+          cachedInboundRaw = undefined
+          cachedInboundMsg = undefined
+          return msg
+        }
+        return codec.deserialize(raw)
+      },
       meta,
     }
     session.channel = channel
@@ -263,7 +316,7 @@ export function attachSseRpcTransport<
       })
     }
     const frame = await request.text()
-    const { t, i } = peekRpcWireFrame(frame)
+    const { t, i } = session.peekInbound(frame)
     // A client-initiated request: park this POST until the handler's
     // response comes back through the channel, and answer with it inline.
     if (t === 'q' && i) {

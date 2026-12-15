@@ -186,17 +186,23 @@ export function createStreamSink<T>(options: CreateStreamSinkOptions = {}): Stre
       controller.abort(reason ?? 'aborted')
   }
 
-  const writable = new WritableStream<T>({
-    write(chunk) {
-      write(chunk)
-    },
-    close() {
-      close()
-    },
-    abort(reason) {
-      error(reason)
-    },
-  })
+  let writableInstance: WritableStream<T> | undefined
+  function getWritable(): WritableStream<T> {
+    if (writableInstance)
+      return writableInstance
+    writableInstance = new WritableStream<T>({
+      write(chunk) {
+        write(chunk)
+      },
+      close() {
+        close()
+      },
+      abort(reason) {
+        error(reason)
+      },
+    })
+    return writableInstance
+  }
 
   return {
     id,
@@ -207,7 +213,7 @@ export function createStreamSink<T>(options: CreateStreamSinkOptions = {}): Stre
     error,
     close,
     abort,
-    writable,
+    get writable() { return getWritable() },
     events,
     buffer,
   }
@@ -222,7 +228,8 @@ export function createStreamReader<T>(options: CreateStreamReaderOptions = {}): 
   const id = options.id ?? nanoid()
   const highWaterMark = Math.max(1, options.highWaterMark ?? DEFAULT_HIGH_WATER_MARK)
 
-  const queue: T[] = []
+  const queue: (T | undefined)[] = []
+  let queueHead = 0
   let lastSeenSeq = 0
   let done = false
   let cancelled = false
@@ -234,11 +241,26 @@ export function createStreamReader<T>(options: CreateStreamReaderOptions = {}): 
   let pullController: ReadableStreamDefaultController<T> | undefined
   let readableInstance: ReadableStream<T> | undefined
 
+  function shiftQueue(): T {
+    const value = queue[queueHead] as T
+    queue[queueHead] = undefined
+    queueHead += 1
+    if (queueHead === queue.length) {
+      queue.length = 0
+      queueHead = 0
+    }
+    else if (queueHead >= 64 && queueHead * 2 >= queue.length) {
+      queue.splice(0, queueHead)
+      queueHead = 0
+    }
+    return value
+  }
+
   function drainNext(): void {
     if (!pending)
       return
-    if (queue.length > 0) {
-      const value = queue.shift()!
+    if (queueHead < queue.length) {
+      const value = shiftQueue()
       const r = pending
       pending = undefined
       r.resolve({ value, done: false })
@@ -261,8 +283,8 @@ export function createStreamReader<T>(options: CreateStreamReaderOptions = {}): 
   function feedReadable(): void {
     if (!pullController)
       return
-    while (queue.length > 0) {
-      const v = queue.shift()!
+    while (queueHead < queue.length) {
+      const v = shiftQueue()
       try {
         pullController.enqueue(v)
       }
@@ -297,9 +319,14 @@ export function createStreamReader<T>(options: CreateStreamReaderOptions = {}): 
       return // dedupe replays we've already seen
     lastSeenSeq = seq
     queue.push(chunk)
-    if (queue.length > highWaterMark) {
-      const overflow = queue.length - highWaterMark
-      queue.splice(0, overflow)
+    const size = queue.length - queueHead
+    if (size > highWaterMark) {
+      const overflow = size - highWaterMark
+      queueHead += overflow
+      if (queueHead >= 64 && queueHead * 2 >= queue.length) {
+        queue.splice(0, queueHead)
+        queueHead = 0
+      }
       options.onOverflow?.(overflow)
     }
     drainNext()
@@ -352,9 +379,9 @@ export function createStreamReader<T>(options: CreateStreamReaderOptions = {}): 
     [Symbol.asyncIterator](): AsyncIterator<T> {
       return {
         next(): Promise<IteratorResult<T>> {
-          if (queue.length > 0) {
+          if (queueHead < queue.length) {
             return Promise.resolve({
-              value: queue.shift()!,
+              value: shiftQueue(),
               done: false,
             })
           }
