@@ -218,6 +218,8 @@ const isHidden = computed(() => false)
 const docksGroupPanel = useDocksGroupPanel()
 
 const isMinimized = computed(() => {
+  if (!settings.value.autoCollapseEdgeToolbar)
+    return false
   if (context.panel.store.inactiveTimeout < 0)
     return false
   if (isFocused.value)

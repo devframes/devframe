@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DocksContext } from '@devframes/hub/client'
 import FormSelect from '@antfu/design/components/Form/FormSelect.vue'
+import FormSwitch from '@antfu/design/components/Form/FormSwitch.vue'
 import { computed } from 'vue'
 import { HUB_UI_LOCALES } from '../../../locales'
 import { localePreference, matchLocale, setLocalePreference, t } from '../../i18n'
@@ -217,23 +218,15 @@ function setDockMode(mode: string) {
       </div>
     </label>
 
-    <!-- Auto-collapse edge toolbar toggle -->
-    <label class="flex items-center gap-3 cursor-pointer group">
-      <button
-        class="w-10 h-6 rounded-full transition-colors relative shrink-0"
-        :class="settings.autoCollapseEdgeToolbar ? 'bg-primary' : 'bg-gray/30'"
-        @click="settingsStore.mutate((s) => { s.autoCollapseEdgeToolbar = !settings.autoCollapseEdgeToolbar })"
-      >
-        <div
-          class="absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-transform"
-          :class="settings.autoCollapseEdgeToolbar ? 'translate-x-5' : 'translate-x-1'"
-        />
-      </button>
-      <div class="flex flex-col">
+    <FormSwitch
+      :model-value="settings.autoCollapseEdgeToolbar"
+      @update:model-value="value => settingsStore.mutate((s) => { s.autoCollapseEdgeToolbar = value })"
+    >
+      <span class="flex flex-col">
         <span class="text-sm">{{ t('appearance.autoCollapse') }}</span>
         <span class="text-xs op50">{{ t('appearance.autoCollapseHint') }}</span>
-      </div>
-    </label>
+      </span>
+    </FormSwitch>
 
     <!-- Expand group sidebar toggle -->
     <label class="flex items-center gap-3 cursor-pointer group">
