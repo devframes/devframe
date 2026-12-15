@@ -7,7 +7,7 @@ import { connectDevframe } from 'devframe/client'
 import { createContext, useContext, useEffect, useState } from 'react'
 
 export interface DevframeRpcState {
-  /** The connected client, or `null` while the initial connect is in flight. */
+  /** The connected client, or `null` while connecting. */
   rpc: DevframeRpcClient | null
   /** Live connection status, `'connecting'` until the client resolves. */
   status: DevframeConnectionStatus
@@ -58,6 +58,13 @@ export function RpcProvider({
   connectionMeta,
 }: RpcProviderProps): ReactNode {
   const [state, setState] = useState<DevframeRpcState>(INITIAL)
+  const [previousBaseURL, setPreviousBaseURL] = useState(baseURL)
+
+  // Reset before children render so they never see the previous connection.
+  if (baseURL !== previousBaseURL) {
+    setPreviousBaseURL(baseURL)
+    setState(INITIAL)
+  }
 
   useEffect(() => {
     let active = true
