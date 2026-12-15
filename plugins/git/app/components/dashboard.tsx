@@ -2,9 +2,29 @@
 
 import type { GitBranches } from '@devframes/service-git'
 import type { DevframeRpcClient } from 'devframe/client'
-import type { PointerEvent as ReactPointerEvent } from 'react'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { connectionIndicator, nav as navBar, navBrand, tab as tabClass, tabsList } from '../lib/design'
+import { createAgent, registerTools } from '@ui-sdk/react/agent'
+import { Resizable, ResizableHandle, ResizablePanel } from '@ui-sdk/react/resizable'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectItemIndicator,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '@ui-sdk/react/select'
+import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  connectionIndicator,
+  nav as navBar,
+  navBrand,
+  popup,
+  popupItem,
+  resizableHandle,
+  tab as tabClass,
+  tabsList,
+} from '../lib/design'
 import { CommitDetailsPanel } from './commit-details-panel'
 import { ConnectionState } from './connection-state'
 import { LogPanel } from './log-panel'
@@ -14,6 +34,12 @@ import { useTheme } from './theme'
 import { IconButton } from './ui/button'
 import { Icon } from './ui/icon'
 import { useRpcResource } from './use-rpc-resource'
+
+const gitAgent = typeof window !== 'undefined'
+  ? createAgent({
+      allow: step => !step.confirm,
+    })
+  : null
 
 type DashboardPane = 'commits' | 'changes'
 
@@ -28,70 +54,6 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'changes', label: 'Changes', icon: 'i-ph-git-diff-duotone' },
 ]
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max)
-}
-
-/**
- * A draggable rail width, persisted to localStorage. `dir` is +1 for a
- * left-edge rail (drag right widens) and -1 for a right-edge rail (drag left
- * widens), matching the resizer's position relative to the panel it sizes.
- */
-function useRailWidth(key: string, initial: number, min: number, max: number, dir: 1 | -1) {
-  const [width, setWidth] = useState(initial)
-  const widthRef = useRef(initial)
-  widthRef.current = width
-
-  useEffect(() => {
-    try {
-      const saved = Number(localStorage.getItem(key))
-      if (Number.isFinite(saved) && saved > 0)
-        setWidth(clamp(saved, min, max))
-    }
-    catch {}
-  }, [key, min, max])
-
-  const onPointerDown = useCallback((event: ReactPointerEvent) => {
-    event.preventDefault()
-    const startX = event.clientX
-    const startW = widthRef.current
-    const move = (ev: PointerEvent) => setWidth(clamp(startW + dir * (ev.clientX - startX), min, max))
-    const up = () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      document.body.style.cursor = ''
-      document.body.style.userSelect = ''
-      try {
-        localStorage.setItem(key, String(Math.round(widthRef.current)))
-      }
-      catch {}
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    document.body.style.cursor = 'col-resize'
-    document.body.style.userSelect = 'none'
-  }, [key, min, max, dir])
-
-  return { width, onPointerDown }
-}
-
-/** The single 1px border between two panels, doubling as a drag handle. */
-function Resizer({ onPointerDown, label }: { onPointerDown: (e: ReactPointerEvent) => void, label: string }) {
-  return (
-    <div
-      role="separator"
-      aria-orientation="vertical"
-      aria-label={label}
-      onPointerDown={onPointerDown}
-      className="group bg-[#8882] relative w-px shrink-0 cursor-col-resize"
-    >
-      <div className="group-hover:bg-primary/40 group-active:bg-primary/60 absolute inset-y-0 -left-1 -right-1 z-10 transition-colors" />
-    </div>
-  )
-}
-
-// The shared top-nav connection indicator (dot + label), shown only while the
-// connection is not live; when connected it renders nothing.
 function ConnectionBadge() {
   const { status } = useRpc()
   const conn = connectionIndicator(status)
@@ -114,7 +76,6 @@ function ThemeToggle() {
   )
 }
 
-/** Branch picker, living in the nav bar. */
 function BranchSelect({
   branches,
   disabled,
@@ -126,24 +87,53 @@ function BranchSelect({
   value: string | null
   onSelect: (name: string) => void
 }) {
+  const items = useMemo(
+    () => (branches?.isRepo
+      ? branches.branches.map(b => ({ value: b.name, label: b.name }))
+      : []),
+    [branches],
+  )
+  const placeholder = !branches?.isRepo
+    ? 'Not a repository'
+    : branches.branches.length === 0
+      ? 'No branches'
+      : 'Select branch'
+
   return (
-    <label className="border-base bg-base focus-within:ring-primary-500/40 flex h-7 min-w-0 items-center gap-1.5 rounded-md border pr-1.5 pl-2 focus-within:ring-2">
-      <Icon name="i-ph-git-branch-duotone" className="color-active size-3.5 shrink-0" />
-      <select
-        aria-label="Branch"
-        value={value ?? ''}
-        onChange={event => onSelect(event.target.value)}
-        disabled={disabled}
-        className="color-base h-full max-w-44 min-w-0 cursor-pointer appearance-none truncate bg-transparent pr-4 text-sm outline-none disabled:cursor-default"
+    <Select
+      items={items}
+      value={value}
+      disabled={disabled}
+      placeholder={placeholder}
+      onValueChange={(next) => {
+        if (next)
+          onSelect(next)
+      }}
+    >
+      <SelectLabel className="sr-only">Branch</SelectLabel>
+      <SelectTrigger className="border-base bg-base hover:bg-active focus-visible:ring-primary-500/40 inline-flex h-7 max-w-48 min-w-0 cursor-pointer items-center gap-1.5 rounded-md border px-2 text-sm color-base transition outline-none focus-visible:ring-2 data-[disabled]:pointer-events-none data-[disabled]:op-50">
+        <Icon name="i-ph-git-branch-duotone" className="color-active size-3.5 shrink-0" />
+        <SelectValue className="min-w-0 flex-1 truncate text-left" placeholder={placeholder} />
+        <Icon name="i-ph-caret-up-down" className="color-faint size-3.5 shrink-0" />
+      </SelectTrigger>
+      <SelectContent
+        sideOffset={4}
+        className={popup('min-w-44 max-h-72 overflow-y-auto')}
       >
-        {!branches?.isRepo && <option value="">Not a repository</option>}
-        {branches?.isRepo && branches.branches.length === 0 && <option value="">No branches</option>}
-        {branches?.isRepo && branches.branches.map(branch => (
-          <option key={branch.name} value={branch.name}>{branch.name}</option>
+        {items.map(branch => (
+          <SelectItem
+            key={branch.value}
+            value={branch.value}
+            className={popupItem('justify-between')}
+          >
+            <span className="truncate">{branch.label}</span>
+            <SelectItemIndicator>
+              <Icon name="i-ph-check" className="color-active size-3.5 shrink-0" />
+            </SelectItemIndicator>
+          </SelectItem>
         ))}
-      </select>
-      <Icon name="i-ph-caret-up-down" className="color-faint pointer-events-none -ml-4 size-3.5 shrink-0" />
-    </label>
+      </SelectContent>
+    </Select>
   )
 }
 
@@ -151,8 +141,6 @@ function DashboardBody() {
   const [pane, setPane] = useState<DashboardPane>('commits')
   const [selectedBranch, setSelectedBranch] = useState<string | null>(null)
   const [selectedCommit, setSelectedCommit] = useState<string | null>(null)
-
-  const rightRail = useRailWidth('devframe-git:rail-right', 480, 340, 760, -1)
 
   const branchesLoader = useCallback((rpc: DevframeRpcClient) => rpc.call('devframes:service:git:branches'), [])
   const {
@@ -182,8 +170,30 @@ function DashboardBody() {
 
   const showCommitDetails = pane === 'commits' && selectedCommit !== null
 
+  const mainPanels = (
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <TabsPanel value="commits" className="flex min-h-0 flex-1 flex-col px-3 py-2.5 outline-none">
+        <LogPanel
+          branch={selectedBranch}
+          selectedHash={selectedCommit}
+          onSelectCommit={setSelectedCommit}
+        />
+      </TabsPanel>
+      <TabsPanel value="changes" className="flex min-h-0 flex-1 flex-col px-3 py-2.5 outline-none">
+        <StatusPanel />
+      </TabsPanel>
+    </section>
+  )
+
   return (
-    <div className="bg-base color-base flex h-svh w-full flex-col overflow-hidden">
+    <Tabs
+      value={pane}
+      onValueChange={(next) => {
+        if (next === 'commits' || next === 'changes')
+          setPane(next)
+      }}
+      className="bg-base color-base flex h-svh w-full flex-col overflow-hidden"
+    >
       <header className={navBar()}>
         <div className={navBrand()}>
           <Icon name="i-ph-git-fork-duotone" className="text-base color-active" />
@@ -197,24 +207,18 @@ function DashboardBody() {
           onSelect={selectBranch}
         />
 
-        <nav className={tabsList()} role="tablist" aria-label="Git views">
+        <TabsList aria-label="Git views" className={tabsList()}>
           {NAV_ITEMS.map(({ id, label, icon }) => (
-            <button
+            <TabsTab
               key={id}
-              type="button"
-              role="tab"
-              aria-selected={pane === id}
-              data-state={pane === id
-                ? 'active'
-                : 'inactive'}
+              value={id}
               className={tabClass()}
-              onClick={() => setPane(id)}
             >
               <Icon name={icon} className="size-4" />
               {label}
-            </button>
+            </TabsTab>
           ))}
-        </nav>
+        </TabsList>
 
         <div className="flex-1" />
         <ConnectionBadge />
@@ -222,51 +226,55 @@ function DashboardBody() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        {/* Center: the active pane, scrolling inside its own region. */}
-        <section className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {pane === 'commits' && (
-            <div className="flex min-h-0 flex-1 flex-col px-3 py-2.5">
-              <LogPanel
-                branch={selectedBranch}
-                selectedHash={selectedCommit}
-                onSelectCommit={setSelectedCommit}
-              />
-            </div>
-          )}
-          {pane === 'changes' && (
-            <div className="flex min-h-0 flex-1 flex-col px-3 py-2.5">
-              <StatusPanel />
-            </div>
-          )}
-        </section>
-
-        {showCommitDetails && selectedCommit && (
-          <>
-            <Resizer onPointerDown={rightRail.onPointerDown} label="Resize commit details" />
-            <aside className="flex min-h-0 flex-col p-3" style={{ width: rightRail.width }}>
-              <CommitDetailsPanel
-                hash={selectedCommit}
-                onClose={() => setSelectedCommit(null)}
-              />
-            </aside>
-          </>
-        )}
+        {showCommitDetails && selectedCommit
+          ? (
+              <Resizable
+                autoSaveId="devframe-git:rail-right"
+                className="flex min-h-0 w-full flex-1"
+              >
+                <ResizablePanel id="git-main" minSize={30} className="flex min-h-0 min-w-0 flex-col">
+                  {mainPanels}
+                </ResizablePanel>
+                <ResizableHandle
+                  aria-label="Resize commit details"
+                  className={resizableHandle()}
+                />
+                <ResizablePanel
+                  id="git-commit-details"
+                  defaultSize="480px"
+                  minSize="340px"
+                  maxSize="760px"
+                  className="flex min-h-0 flex-col p-3"
+                >
+                  <CommitDetailsPanel
+                    hash={selectedCommit}
+                    onClose={() => setSelectedCommit(null)}
+                  />
+                </ResizablePanel>
+              </Resizable>
+            )
+          : mainPanels}
       </div>
-    </div>
+    </Tabs>
   )
 }
 
 function DashboardGate() {
   const { status, error } = useRpc()
-  // A static backend reports `connected` immediately; a websocket backend
-  // shows the connection state until it's live, so data views never spin
-  // against a socket that will never answer.
   if (status !== 'connected')
     return <ConnectionState status={status} error={error} />
   return <DashboardBody />
 }
 
 export function Dashboard() {
+  useEffect(() => {
+    if (!gitAgent)
+      return
+    return registerTools(gitAgent, {
+      allow: () => true,
+    })
+  }, [])
+
   return (
     <RpcProvider>
       <DashboardGate />
