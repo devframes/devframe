@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import type { DevframeMessageEntry } from '@devframes/hub/types'
-import ActionIconButton from '@antfu/design/components/Action/ActionIconButton.vue'
 import FeedbackEmptyState from '@antfu/design/components/Feedback/FeedbackEmptyState.vue'
+import { Button } from '@ui-sdk/vue/button'
+import { Listbox, ListboxItem } from '@ui-sdk/vue/listbox'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/vue/tooltip'
+import { tooltip } from '../../../../../design/design'
 import MessageItem from './MessageItem.vue'
 
 defineProps<{
@@ -9,10 +12,16 @@ defineProps<{
   selectedId: string | null
 }>()
 
-defineEmits<{
-  select: [id: string]
+const emit = defineEmits<{
+  select: [id: string | null]
   dismiss: [id: string]
 }>()
+
+function onValueChange(next: string | string[] | null): void {
+  emit('select', typeof next === 'string'
+    ? next
+    : null)
+}
 </script>
 
 <template>
@@ -22,26 +31,44 @@ defineEmits<{
       icon="i-ph:tray-duotone"
       title="No messages"
     />
-    <div
-      v-for="entry of entries"
-      :key="entry.id"
-      :data-selected="selectedId === entry.id || undefined"
-      class="w-full text-left border-b border-base hover:bg-active transition text-sm group cursor-pointer"
-      :class="[selectedId === entry.id ? 'bg-active' : '']"
-      @click="$emit('select', entry.id)"
+    <Listbox
+      v-else
+      deselectable
+      activation="manual"
+      :value="selectedId"
+      aria-label="Messages list"
+      class="outline-none"
+      @value-change="onValueChange"
     >
-      <MessageItem :entry class="px-3 py-2.5">
-        <template #actions>
-          <ActionIconButton
-            compact
-            class="op0 group-hover:op100 flex-none text-xs"
-            icon="i-ph:trash-duotone"
-            tooltip="Dismiss"
-            label="Dismiss"
-            @click.stop="$emit('dismiss', entry.id)"
-          />
-        </template>
-      </MessageItem>
-    </div>
+      <ListboxItem
+        v-for="entry of entries"
+        :key="entry.id"
+        :value="entry.id"
+        :label="entry.message"
+        class="w-full text-left border-b border-base hover:bg-active transition text-sm group cursor-pointer outline-none data-[selected]:bg-active data-[highlighted]:bg-active/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40"
+      >
+        <MessageItem :entry class="px-3 py-2.5">
+          <template #actions>
+            <Tooltip>
+              <TooltipTrigger>
+                <template #render="{ props: triggerProps }">
+                  <Button
+                    v-bind="triggerProps"
+                    :aria-label="`Dismiss message ${entry.message}`"
+                    class="btn-icon-compact w-auto! h-auto! p-[0.25em] op0 group-hover:op100 focus-visible:op100 flex-none text-xs"
+                    @click.stop="emit('dismiss', entry.id)"
+                  >
+                    <span class="i-ph:trash-duotone" aria-hidden="true" />
+                  </Button>
+                </template>
+              </TooltipTrigger>
+              <TooltipContent :class="tooltip()">
+                Dismiss
+              </TooltipContent>
+            </Tooltip>
+          </template>
+        </MessageItem>
+      </ListboxItem>
+    </Listbox>
   </div>
 </template>
