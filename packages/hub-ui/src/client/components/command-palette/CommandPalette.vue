@@ -190,7 +190,7 @@ function onInputKeyDown(e: KeyboardEvent) {
     goBack()
     return
   }
-  if (e.key === 'Escape' && !search.value && (breadcrumb.value.length > 0 || dynamicItems.value)) {
+  if (e.key === 'Escape' && (breadcrumb.value.length > 0 || dynamicItems.value)) {
     e.preventDefault()
     e.stopPropagation()
     goBack()
