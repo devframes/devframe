@@ -4,6 +4,7 @@
  * clearly next to the utilities.
  */
 :host {
+  --uno: fixed bottom-0 left-0 z-floating-anchor;
   /* `cursor` inherits into this shadow root, so a page `cursor: none` would hide it. */
   cursor: auto;
 }
