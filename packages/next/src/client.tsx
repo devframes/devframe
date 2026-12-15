@@ -70,8 +70,10 @@ export function RpcProvider({
     const offs: Array<() => void> = []
     void connectDevframe({ baseURL, connectionMeta }).then(
       (c) => {
-        if (!active)
+        if (!active) {
+          c.close?.()
           return
+        }
         client = c
         sync()
         offs.push(c.events.on('connection:status', sync))
@@ -94,6 +96,7 @@ export function RpcProvider({
       active = false
       for (const off of offs)
         off()
+      client?.close?.()
     }
     // `connectionMeta` is a plain descriptor; re-connect only when the base changes.
   }, [baseURL])

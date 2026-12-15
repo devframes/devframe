@@ -221,6 +221,7 @@ catalogs:
     storybook-solidjs-vite: ^10.7.4
   testing:
     '@playwright/test': ^1.65.1
+    happy-dom: ^21.0.4
     tsnapi: ^1.6.1
     vitest: ^5.1.0
   tooling:
