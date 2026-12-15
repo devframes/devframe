@@ -20,11 +20,15 @@ import { diagnostics } from './diagnostics'
 export const STRUCTURED_CLONE_PREFIX = 's:'
 
 /**
- * `JSON.stringify` with a single-pass strict replacer.
+ * `JSON.stringify` with strict pre-validation.
  *
  * Throws `DF0020` synchronously when the value contains a type JSON
  * cannot round-trip losslessly: `Map`, `Set`, `Date`, `BigInt`, class
  * instances, or `undefined` inside an array (silently becomes `null`).
+ *
+ * Validating before calling plain `JSON.stringify(value)` keeps V8 on its
+ * fast C++ JSON serializer instead of invoking a JS replacer callback on
+ * every property and array element.
  *
  * Native pass-throughs (no extra work needed):
  *   - circular references: `JSON.stringify` raises `TypeError`.
@@ -41,34 +45,94 @@ export const STRUCTURED_CLONE_PREFIX = 's:'
  * the error points at the offending function.
  */
 export function strictJsonStringify(value: unknown, fnName: string = ''): string {
-  return JSON.stringify(value, function strictReplacer(this: unknown, key: string, val: unknown): unknown {
-    // The replacer receives the value AFTER any `toJSON()` coercion
-    // (e.g. `Date` already became an ISO string). To detect raw types,
-    // peek at the holder's original property via `this[key]`. At the
-    // root, `this` is the wrapper `{ '': value }` so `this['']` is the
-    // raw root value.
-    const holder = this as Record<string, unknown> | unknown[] | undefined
-    const original = holder != null
-      ? (holder as any)[key]
-      : val
-
-    if (original === undefined) {
-      if (Array.isArray(holder))
-        throw nonJsonAt(fnName, 'undefined', holder, key)
-      return val
-    }
-    if (original !== null)
-      assertJsonSafe(original, holder, key, fnName)
-
-    return val
-  })
+  validateJsonSafe(value, undefined, '', fnName, 0, undefined)
+  return JSON.stringify(value)
 }
 
-/** Throw `DF0020` when `original` is a type JSON can't round-trip losslessly. */
-function assertJsonSafe(original: unknown, holder: unknown, key: string, fnName: string): void {
-  if (typeof original === 'bigint')
-    throw nonJsonAt(fnName, 'BigInt', holder, key)
-  if (typeof original !== 'object')
+/** Depth after which we switch to cycle-tracking so deep trees stay safe without allocating a Set on the common path. */
+const CYCLE_CHECK_DEPTH = 64
+
+function validateArrayItems(
+  value: unknown[],
+  fnName: string,
+  depth: number,
+  seen: Set<object> | undefined,
+): void {
+  for (let i = 0, len = value.length; i < len; i++) {
+    const item = value[i]
+    if (item === undefined)
+      throw nonJsonAt(fnName, 'undefined', value, i)
+    if (typeof item === 'object' && item !== null)
+      validateJsonSafe(item, value, i, fnName, depth + 1, seen)
+    else if (typeof item === 'bigint')
+      throw nonJsonAt(fnName, 'BigInt', value, i)
+  }
+}
+
+function validateObjectProps(
+  value: object,
+  ctor: unknown,
+  fnName: string,
+  depth: number,
+  seen: Set<object> | undefined,
+): void {
+  const checkOwn = ctor !== Object
+  for (const prop in value) {
+    if (checkOwn && !Object.hasOwn(value, prop))
+      continue
+    const item = (value as Record<string, unknown>)[prop]
+    if (typeof item === 'object' && item !== null)
+      validateJsonSafe(item, value, prop, fnName, depth + 1, seen)
+    else if (typeof item === 'bigint')
+      throw nonJsonAt(fnName, 'BigInt', value, prop)
+  }
+}
+
+function validateJsonSafe(
+  value: unknown,
+  parent: unknown,
+  key: string | number,
+  fnName: string,
+  depth: number,
+  seen: Set<object> | undefined,
+): void {
+  if (typeof value !== 'object' || value === null) {
+    if (typeof value === 'bigint')
+      throw nonJsonAt(fnName, 'BigInt', parent, key)
+    return
+  }
+
+  let activeSeen = seen
+  if (depth >= CYCLE_CHECK_DEPTH) {
+    activeSeen ??= new Set<object>()
+    if (activeSeen.has(value)) {
+      // Delegate circular references to native `JSON.stringify` so callers
+      // observe the exact native `TypeError`.
+      JSON.stringify(value)
+      return
+    }
+    activeSeen.add(value)
+  }
+
+  try {
+    if (Array.isArray(value)) {
+      validateArrayItems(value, fnName, depth, activeSeen)
+      return
+    }
+    const ctor = (value as { constructor?: unknown }).constructor
+    if (ctor !== Object)
+      assertPlainObject(value, parent, key, fnName)
+    validateObjectProps(value, ctor, fnName, depth, activeSeen)
+  }
+  finally {
+    activeSeen?.delete(value)
+  }
+}
+
+/** Throw `DF0020` when a non-`Object`-constructor object is not JSON-safe. */
+function assertPlainObject(original: object, holder: unknown, key: string | number, fnName: string): void {
+  const proto = Object.getPrototypeOf(original)
+  if (proto === null || proto === Object.prototype)
     return
   if (original instanceof Map)
     throw nonJsonAt(fnName, 'Map', holder, key)
@@ -76,25 +140,20 @@ function assertJsonSafe(original: unknown, holder: unknown, key: string, fnName:
     throw nonJsonAt(fnName, 'Set', holder, key)
   if (original instanceof Date)
     throw nonJsonAt(fnName, 'Date', holder, key)
-  if (Array.isArray(original))
-    return
-  const proto = Object.getPrototypeOf(original)
-  if (proto !== null && proto !== Object.prototype) {
-    const ctorName = (original as { constructor?: { name?: string } }).constructor?.name
-      ?? 'class instance'
-    throw nonJsonAt(fnName, ctorName, holder, key)
-  }
+  const ctorName = (original as { constructor?: { name?: string } }).constructor?.name
+    ?? 'class instance'
+  throw nonJsonAt(fnName, ctorName, holder, key)
 }
 
-function nonJsonAt(fnName: string, type: string, parent: unknown, key: string): Error {
+function nonJsonAt(fnName: string, type: string, parent: unknown, key: string | number): Error {
   const path = formatPath(parent, key)
   return diagnostics.DF0020({ name: fnName || '<anonymous>', type, path })
 }
 
-function formatPath(parent: unknown, key: string): string {
+function formatPath(parent: unknown, key: string | number): string {
   if (Array.isArray(parent))
     return `[${key}]`
   if (key === '')
     return '<root>'
-  return key
+  return String(key)
 }
