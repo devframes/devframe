@@ -81,7 +81,8 @@ test('forwards hub shortcuts from same-origin iframe panels while leaving focuse
   await page.goto(origin + hub.base)
   await page.getByRole('button', { name: 'Messages', exact: true }).click()
   const panel = page.frameLocator('iframe[title="Messages"]')
-  await panel.getByText('Build complete', { exact: true }).click()
+  const message = panel.getByText('Build complete', { exact: true }).first()
+  await message.click()
   await page.keyboard.down('ControlOrMeta')
   await page.keyboard.down('k')
   const palette = page.getByPlaceholder('Type a command...')
@@ -96,7 +97,7 @@ test('forwards hub shortcuts from same-origin iframe panels while leaving focuse
   await expect(palette).toBeHidden()
 
   // General hub shortcuts also forward from non-editable iframe targets.
-  await panel.getByText('Build complete', { exact: true }).click()
+  await message.click()
   await page.keyboard.press('Alt+Shift+c')
   await page.keyboard.press('F8')
   await expect.poll(() => checkpoints).toEqual([1])
