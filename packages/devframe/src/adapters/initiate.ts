@@ -26,7 +26,7 @@ import { loadAutoMcpAdapter, normalizeBasePath, resolveDevServerPort, resolveMcp
 export interface InitDevframeOptions {
   /** Required mount base (e.g. `/__my-tool/`), echoed as {@link DevframeInstance.base}. */
   base: string
-  /** Override `def.clientAssets`; `false` or unset runs in bridge mode (no SPA). */
+  /** Override `def.clientAssets`. Omit to inherit `def.clientAssets`; pass `false` (or leave both unset) for bridge mode (no SPA). */
   distDir?: StaticAssetsSource | false
   /** Shared `node:http` server for WS upgrades at `<base>__ws`. */
   server?: NodeHttpServer

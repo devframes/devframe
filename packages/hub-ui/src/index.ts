@@ -49,7 +49,7 @@ export interface CreateUiOptions {
   dockPreferences?: DevframeDockPreferences
   /** Project-level user-settings seed resolved below visitor-stored values (`ConnectionMeta.configs.ui.settingsDefaults`). */
   settingsDefaults?: DocksUserSettingsDefaults
-  /** Default UI language ({@link HUB_UI_LOCALES}), overridden by visitor choice or browser locale. */
+  /** Default UI language ({@link HUB_UI_LOCALES}), overridden by a visitor's choice in Settings; when omitted, follows browser language then English. */
   locale?: HubUiLocale
 }
 
