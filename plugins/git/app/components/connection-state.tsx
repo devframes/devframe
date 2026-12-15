@@ -1,15 +1,10 @@
 'use client'
 
 import type { DevframeConnectionStatus } from 'devframe/client'
-import { button, connectionBody, connectionDetail, connectionGlyph, connectionPanel, connectionState, connectionTitle } from '../lib/design'
+import { connectionBody, connectionDetail, connectionGlyph, connectionPanel, connectionState, connectionTitle } from '../lib/design'
+import { Button } from './ui/button'
 import { Icon } from './ui/icon'
 
-/**
- * Full-panel connection state, shown whenever the client isn't `connected`, so
- * the UI never sits on an infinite spinner without saying why. Copy and layout
- * come from the shared `design/design.ts` so every surface looks identical;
- * reload is the recovery path (the client doesn't auto-reconnect).
- */
 export function ConnectionState({ status, error }: { status: DevframeConnectionStatus, error?: string | null }) {
   const copy = connectionState(status)
   if (!copy)
@@ -25,10 +20,10 @@ export function ConnectionState({ status, error }: { status: DevframeConnectionS
         )}
       </div>
       {copy.reloadable && (
-        <button type="button" className={button({ variant: 'primary', size: 'sm' })} onClick={() => location.reload()}>
+        <Button variant="primary" size="sm" onClick={() => location.reload()}>
           <Icon name="i-ph-arrow-clockwise" className="size-4" />
           Reload
-        </button>
+        </Button>
       )}
     </div>
   )

@@ -1,6 +1,2 @@
-/* The Git dashboard's design tokens, base layer, and component vocabulary come
-   from `@antfu/design`. `@unocss` is replaced by UnoCSS with the generated
-   preflights + utilities; `@antfu/design/styles.css` (imported after this file
-   in layout.tsx) supplies the base surface styling. */
-
+@import "@ui-sdk/core/layer.css";
 @unocss;

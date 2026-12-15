@@ -4,26 +4,20 @@ import type { Commit, CommitDetail } from '@devframes/service-git'
 import type { GraphRow } from '../../lib/commit-graph'
 import type { GitRef } from '../../lib/refs'
 import {
-  autoUpdate,
-  flip,
-  FloatingPortal,
-  offset,
-  safePolygon,
-  shift,
-  useDismiss,
-  useFloating,
-  useFocus,
-  useHover,
-  useInteractions,
-  useTransitionStatus,
-} from '@floating-ui/react'
+  HoverCard,
+  HoverCardArrow,
+  HoverCardContent,
+  HoverCardTrigger,
+} from '@ui-sdk/react/hover-card'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { computeGraph } from '../../lib/commit-graph'
+import { popup } from '../../lib/design'
 import { parseRefs } from '../../lib/refs'
 import { cn } from '../../lib/utils'
 import { Avatar } from '../ui/avatar'
 import { IconButton } from '../ui/button'
 import { Icon } from '../ui/icon'
+import { ScrollArea } from '../ui/scroll-area'
 import { Skeleton } from '../ui/skeleton'
 
 const ROW_H = 30
@@ -38,22 +32,13 @@ export interface LogPanelViewProps {
   hasMore: boolean
   loading: boolean
   error: string | null
-  /** Optional ref currently used for this log query. */
   selectedRef?: string | null
-  /** Active branch name, used to flag the checked-out ref. */
   currentBranch?: string | null
-  /** Number of changed working-tree files; drives the "Work In Progress" row. */
   workingChanges?: number | null
-  /** Hash of the currently selected commit, highlighted in the list. */
   selectedHash?: string | null
   onRefresh: () => void | Promise<void>
   onLoadMore: () => void | Promise<void>
-  /** Called when a commit row is activated. */
   onSelectCommit?: (hash: string) => void
-  /**
-   * Lazily resolve a commit's detail (author, body, changed-file stats) for the
-   * hover card. Omitted in previews or when detail can't be fetched.
-   */
   onLoadDetail?: (hash: string) => Promise<CommitDetail>
 }
 
@@ -82,7 +67,6 @@ function relativeTime(epoch: number): string {
   return new Date(epoch).toLocaleDateString()
 }
 
-/** `#rrggbb` → `rgba(...)`, for lane-tinted accents. */
 function withAlpha(hex: string, alpha: number): string {
   const r = Number.parseInt(hex.slice(1, 3), 16)
   const g = Number.parseInt(hex.slice(3, 5), 16)
@@ -138,9 +122,6 @@ function GraphCell({ row, width, isHead, topStub }: {
       {isHead && (
         <circle cx={cx(row.col)} cy={mid} r={NODE_R + 3.5} fill="none" stroke={row.color} strokeWidth={1.5} opacity={0.3} />
       )}
-      {/* HEAD reads as a hollow ring ("you are here"); every other commit is a
-          solid lane-colored dot. The ring's fill tracks the base surface
-          (`bg-base` → white / #111) so it reads as hollow in both themes. */}
       <circle
         cx={cx(row.col)}
         cy={mid}
@@ -222,7 +203,6 @@ function DiffStat({ additions, deletions }: { additions: number, deletions: numb
   )
 }
 
-/** The floating commit card body (avatar, author, message, changed stats). */
 function CommitHoverCard({ commit, detail, onOpen }: {
   commit: Commit
   detail: DetailState | undefined
@@ -274,7 +254,12 @@ function CommitHoverCard({ commit, detail, onOpen }: {
                 <code className="color-muted tabular-nums">{commit.shortHash}</code>
               )}
 
-        <IconButton variant="ghost" size="sm" onClick={onOpen} aria-label="Open commit details">
+        <IconButton
+          variant="ghost"
+          size="sm"
+          onClick={onOpen}
+          aria-label={`Open commit details for ${commit.shortHash}`}
+        >
           <Icon name="i-ph-arrow-right" className="size-4" />
         </IconButton>
       </div>
@@ -294,34 +279,9 @@ const CommitRow = memo(({ commit, row, gutter, currentBranch, isHead, topStub, s
   onLoadDetail?: (hash: string) => Promise<CommitDetail>
 }) => {
   const refs = useMemo(() => parseRefs(commit.refs, currentBranch), [commit.refs, currentBranch])
-  // Commits off the mainline (lane 0) recede, so the checked-out line reads as
-  // the spine of the history, matching the emphasized/faded rows in the design.
   const [open, setOpen] = useState(false)
   const [detail, setDetail] = useState<DetailState | undefined>()
   const dim = row.col !== 0 && !selected && !open
-
-  // Floating-ui drives the hover card: hover (with a safe-polygon bridge so the
-  // pointer can travel into the card) + keyboard focus open it, dismiss closes
-  // it, and `useTransitionStatus` gates the @antfu/design fade animation.
-  const floating = useFloating({
-    open,
-    onOpenChange: setOpen,
-    placement: 'bottom-start',
-    middleware: [
-      offset(6),
-      flip({ padding: 8 }),
-      shift({ padding: 8 }),
-    ],
-    whileElementsMounted: autoUpdate,
-  })
-  const hover = useHover(floating.context, {
-    delay: { open: 200, close: 80 },
-    handleClose: safePolygon(),
-  })
-  const focus = useFocus(floating.context)
-  const dismiss = useDismiss(floating.context)
-  const { getReferenceProps, getFloatingProps } = useInteractions([hover, focus, dismiss])
-  const { isMounted, status } = useTransitionStatus(floating.context, { duration: 150 })
 
   useEffect(() => {
     if (!open || detail || !onLoadDetail)
@@ -343,63 +303,57 @@ const CommitRow = memo(({ commit, row, gutter, currentBranch, isHead, topStub, s
 
   return (
     <li>
-      <button
-        ref={floating.refs.setReference}
-        type="button"
-        aria-current={selected ? 'true' : undefined}
-        className={cn(
-          'relative flex w-full items-stretch rounded-md text-left transition-colors',
-          'focus-visible:ring-primary-500/40 outline-none focus-visible:ring-2',
-          selected ? 'bg-active' : 'hover:bg-active',
-        )}
-        style={{ height: ROW_H }}
-        {...getReferenceProps({
-          onClick: () => onSelect?.(commit.hash),
-        })}
-      >
-        <div className="relative z-10">
-          <GraphCell row={row} width={gutter} isHead={isHead} topStub={topStub} />
-        </div>
-
-        <div className="relative z-10 flex min-w-0 flex-1 items-center gap-1.5 pr-2 pl-1.5">
-          <span
-            className={cn(
-              'truncate text-[13px] transition-colors',
-              dim ? 'color-faint font-normal' : 'color-base font-medium',
-            )}
-            title={commit.subject}
-          >
-            {commit.subject}
-          </span>
-          {refs.map((refToken, i) => (
-            <RefLabel key={i} refToken={refToken} color={row.color} />
-          ))}
-        </div>
-      </button>
-
-      {isMounted && (
-        <FloatingPortal>
-          <div
-            ref={floating.refs.setFloating}
-            style={floating.floatingStyles}
-            data-af-animate
-            data-state={status === 'open'
-              ? 'open'
-              : 'closed'}
-            className="border-base bg-base z-tooltip w-80 overflow-hidden rounded-lg border shadow-lg"
-            {...getFloatingProps()}
-          >
-            <CommitHoverCard
-              commit={commit}
-              detail={detail}
-              onOpen={() => {
-                onSelect?.(commit.hash)
-                setOpen(false)
-              }}
-            />
+      <HoverCard open={open} onOpenChange={setOpen} delay={200} closeDelay={80}>
+        <HoverCardTrigger
+          render={<button type="button" />}
+          aria-current={selected ? 'true' : undefined}
+          aria-label={`Commit ${commit.shortHash}: ${commit.subject}`}
+          className={cn(
+            'relative flex w-full cursor-pointer items-stretch rounded-md text-left transition-colors',
+            'focus-visible:ring-primary-500/40 outline-none focus-visible:ring-2',
+            selected ? 'bg-active' : 'hover:bg-active',
+          )}
+          style={{ height: ROW_H }}
+          onClick={() => onSelect?.(commit.hash)}
+        >
+          <div className="relative z-10">
+            <GraphCell row={row} width={gutter} isHead={isHead} topStub={topStub} />
           </div>
-        </FloatingPortal>
-      )}
+
+          <div className="relative z-10 flex min-w-0 flex-1 items-center gap-1.5 pr-2 pl-1.5">
+            <span
+              className={cn(
+                'truncate text-[13px] transition-colors',
+                dim ? 'color-faint font-normal' : 'color-base font-medium',
+              )}
+              title={commit.subject}
+            >
+              {commit.subject}
+            </span>
+            {refs.map((refToken, i) => (
+              <RefLabel key={i} refToken={refToken} color={row.color} />
+            ))}
+          </div>
+        </HoverCardTrigger>
+
+        <HoverCardContent
+          side="bottom"
+          align="start"
+          sideOffset={6}
+          collisionPadding={8}
+          className={popup('z-tooltip w-80 overflow-hidden p-0')}
+        >
+          <HoverCardArrow className="border-base bg-base size-2 rotate-45 border-t border-l" />
+          <CommitHoverCard
+            commit={commit}
+            detail={detail}
+            onOpen={() => {
+              onSelect?.(commit.hash)
+              setOpen(false)
+            }}
+          />
+        </HoverCardContent>
+      </HoverCard>
     </li>
   )
 })
@@ -470,9 +424,6 @@ export function LogPanelView(props: LogPanelViewProps) {
     && (!selectedRef || selectedRef === currentBranch)
   const headRow = graph.rows[0]
 
-  // Auto-load the next page when the bottom sentinel scrolls into view, instead
-  // of a manual "Load more" button. `busyRef` debounces the observer so one
-  // page is requested per visibility change.
   const scrollRef = useRef<HTMLDivElement>(null)
   const sentinelRef = useRef<HTMLDivElement>(null)
   const busyRef = useRef(false)
@@ -487,7 +438,7 @@ export function LogPanelView(props: LogPanelViewProps) {
   useEffect(() => {
     const root = scrollRef.current
     const sentinel = sentinelRef.current
-    if (!root || !sentinel || !hasMore)
+    if (!root || !sentinel || !hasMore || typeof IntersectionObserver === 'undefined')
       return
 
     const observer = new IntersectionObserver(
@@ -540,7 +491,7 @@ export function LogPanelView(props: LogPanelViewProps) {
       )}
 
       {isRepo === true && commits.length > 0 && (
-        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto pr-1">
+        <ScrollArea viewportRef={scrollRef} className="min-h-0 flex-1 pr-1">
           <ul>
             {showWip && headRow && (
               <WipRow col={headRow.col} color={headRow.color} gutter={gutter} changes={workingChanges ?? 0} />
@@ -567,7 +518,7 @@ export function LogPanelView(props: LogPanelViewProps) {
               Loading more…
             </div>
           )}
-        </div>
+        </ScrollArea>
       )}
     </div>
   )
