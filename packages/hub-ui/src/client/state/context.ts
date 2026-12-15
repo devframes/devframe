@@ -4,7 +4,7 @@ import type { SharedState } from 'devframe/utils/shared-state'
 import type { WhenContext } from 'devframe/utils/when'
 import type { Ref } from 'vue'
 import type { DevframeDocksUserSettings } from './dock-settings'
-import { attachFrameNavClient, createDockRenderersContext } from '@devframes/hub/client'
+import { attachFrameNavClient, createDockRenderersContext, resolveDockUrl } from '@devframes/hub/client'
 import { DEFAULT_STATE_USER_SETTINGS, DOCK_RENDERERS_STATE_KEY, HUB_EVENTS } from '@devframes/hub/constants'
 import { DEVFRAME_EVENTS } from 'devframe/constants'
 import { createEventEmitter } from 'devframe/utils/events'
@@ -56,6 +56,14 @@ export async function createDocksContext(
   // `devframe:docks` docks by id, and never sync to shared state. Mirrors the
   // merge semantics of `@devframes/hub`'s own client host.
   const clientDocks = reactive(new Map<string, DevframeDockEntry>())
+  const connection = rpc.connection
+  let isCrossOriginEmbed = false
+  if (clientType === 'embedded' && connection?.metaBaseUrl && globalThis.location?.origin) {
+    try {
+      isCrossOriginEmbed = new URL(connection.metaBaseUrl, globalThis.location.href).origin !== globalThis.location.origin
+    }
+    catch {}
+  }
   const entries = computed<DevframeDockEntry[]>(() => {
     const server = dockEntries.value
     let base: DevframeDockEntry[]
@@ -79,7 +87,19 @@ export async function createDocksContext(
     // hub-ui owns the built-in Settings tab so it's always reachable without a
     // host registering `~settings`; a host that registered its own wins, so add
     // ours only when the merged list has none.
-    const localized = base.map(entry => localizeTitle(entry))
+    const localized = base.map((entry) => {
+      const dock = localizeTitle(entry)
+      // Resolve /, ./ and ../ against the hub. Keep bare paths relative to the page.
+      if (
+        isCrossOriginEmbed
+        && dock.type === 'iframe'
+        && !clientDocks.has(dock.id)
+        && /^\.{0,2}\//.test(dock.url.trim())
+      ) {
+        dock.url = resolveDockUrl(dock.url, connection)
+      }
+      return dock
+    })
     if (localized.some(entry => entry.id === BUILTIN_ENTRY_SETTINGS.id))
       return localized
     return [
