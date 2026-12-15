@@ -6,8 +6,10 @@ import type { IframePanes } from 'iframe-pane'
 import type { CSSProperties } from 'vue'
 import { stripRemoteConnectionFromUrl, watchFrameLocation } from '@devframes/hub/client'
 import { DEVFRAME_REMOTE_ASSETS_ERROR_MESSAGE_TYPE } from '@devframes/hub/constants'
-import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watchEffect } from 'vue'
+import { useEventListener } from '@vueuse/core'
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watchEffect } from 'vue'
 import { t } from '../../i18n'
+import { handleIframeShortcut } from '../../state/commands'
 import { localizeTitle } from '../../state/locale'
 import { useSettings } from '../../state/settings-defaults'
 import ViewAssetsError from './ViewAssetsError.vue'
@@ -215,6 +217,13 @@ function openExternally() {
   catch {}
 }
 
+// Forward unhandled bubble-phase shortcuts from same-origin iframe documents
+// so hub bindings (like Mod+K) remain reachable when a panel holds focus.
+const iframeDoc = shallowRef<Document | null>(null)
+useEventListener(iframeDoc, 'keydown', (event) => {
+  handleIframeShortcut(event, props.context.commands)
+})
+
 let mountedTarget: HTMLDivElement | null = null
 let onIframeLoad: (() => void) | undefined
 let stopLocationWatch: (() => void) | undefined
@@ -272,7 +281,17 @@ onMounted(() => {
   })
 
   // Listen for iframe load events
+  function bindIframeShortcuts() {
+    try {
+      iframeDoc.value = iframe.contentDocument
+    }
+    catch {
+      iframeDoc.value = null
+    }
+  }
+  bindIframeShortcuts()
   onIframeLoad = () => {
+    bindIframeShortcuts()
     isIframeLoading.value = false
   }
   iframe.addEventListener('load', onIframeLoad)

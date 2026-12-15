@@ -111,6 +111,8 @@ export function setupEmbeddedVisibility(
     if (!isRevealChord(e))
       return
     e.preventDefault()
+    if (e.repeat)
+      return
     if (shown)
       conceal()
     else

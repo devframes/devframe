@@ -4,7 +4,7 @@ import type { SharedState } from 'devframe/utils/shared-state'
 import type { WhenContext } from 'devframe/utils/when'
 import type { ShallowRef } from 'vue'
 import { evaluateWhen } from 'devframe/utils/when'
-import { computed, markRaw, reactive, ref, watch } from 'vue'
+import { computed, markRaw, reactive, ref, toRaw, watch } from 'vue'
 import { sharedStateToRef } from './docks'
 import { collectAllKeybindings, filterCommandsByWhen, findCommandDeep, normalizeKeyEvent } from './keybindings'
 import { localizeCommand } from './locale'
@@ -12,6 +12,7 @@ import { useDockPopupWindow, useIsDockPopupOpen } from './popup'
 import { resolveSettingsDefaults } from './settings-defaults'
 
 const commandsContextByRpc = new WeakMap<DevframeRpcClient, CommandsContext>()
+const shortcutHandlerByContext = new WeakMap<object, (event: KeyboardEvent) => void>()
 
 export async function createCommandsContext(
   clientType: 'embedded' | 'standalone',
@@ -129,9 +130,11 @@ export async function createCommandsContext(
     return cmd?.keybindings ?? []
   }
 
+  const handleShortcut = createShortcutHandler(getWhenContext, commands, getKeybindings, execute)
+
   // Keyboard shortcut listener
   if (typeof window !== 'undefined') {
-    setupShortcutListener(getWhenContext, commands, getKeybindings, execute)
+    setupShortcutListener(handleShortcut)
   }
 
   const commandsContext: CommandsContext = reactive({
@@ -146,27 +149,62 @@ export async function createCommandsContext(
     openPalette,
   })
 
+  shortcutHandlerByContext.set(toRaw(commandsContext), handleShortcut)
   commandsContextByRpc.set(rpc, commandsContext)
   return commandsContext
 }
 
 // --- Shortcut system ---
 
-function setupShortcutListener(
+function isEditableTarget(event: KeyboardEvent): boolean {
+  const path = typeof event.composedPath === 'function'
+    ? event.composedPath()
+    : [event.target]
+  return path.some((target) => {
+    if (!target || typeof target !== 'object')
+      return false
+    const el = target as Partial<HTMLElement>
+    if (el.isContentEditable)
+      return true
+    const tag = typeof el.tagName === 'string'
+      ? el.tagName.toUpperCase()
+      : ''
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
+  })
+}
+
+/**
+ * Forward unhandled bubble-phase keydowns from a same-origin iframe document
+ * to the hub's shortcut handler, leaving editable controls and iframe-handled
+ * keys (e.g. `preventDefault()` from Terminals or editors) untouched.
+ */
+export function handleIframeShortcut(event: KeyboardEvent, commands: CommandsContext): void {
+  if (event.defaultPrevented || event.isComposing || isEditableTarget(event))
+    return
+  shortcutHandlerByContext.get(toRaw(commands))?.(event)
+}
+
+function createShortcutHandler(
   getWhenContext: () => WhenContext,
   commands: { value: DevframeCommandEntry[] },
   getKeybindings: (id: string) => DevframeCommandKeybinding[],
   execute: (id: string, ...args: any[]) => Promise<unknown>,
 ) {
-  const handler = (e: KeyboardEvent) => {
+  return (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.isComposing)
+      return
+
     // Let the shortcut editor record keys without executing their commands.
     // composedPath reaches the input through shadow DOM; structural checks also
     // work for elements belonging to the popup window's realm.
-    if (e.composedPath().some(target => (target as Element).classList?.contains('shortcut-key-input')))
+    const path = typeof e.composedPath === 'function'
+      ? e.composedPath()
+      : []
+    if (path.some(target => (target as Element).classList?.contains('shortcut-key-input')))
       return
     // An open dock context menu owns its keys (Escape closes the menu, not
     // the panel; arrows move between items).
-    if (e.composedPath().some(target => (target as Element).classList?.contains('devframes-dock-menu')))
+    if (path.some(target => (target as Element).classList?.contains('devframes-dock-menu')))
       return
 
     const pressed = normalizeKeyEvent(e)
@@ -186,19 +224,22 @@ function setupShortcutListener(
 
       e.preventDefault()
       e.stopPropagation()
-      execute(id).catch(console.error)
+      if (!e.repeat)
+        execute(id).catch(console.error)
       return
     }
   }
+}
 
+function setupShortcutListener(handler: (e: KeyboardEvent) => void) {
   // Attach to the host window. This covers embedded (shadow DOM) mode and the
   // host page while a popup is open.
   window.addEventListener('keydown', handler, { capture: true })
 
-  watch(useDockPopupWindow(), (popup, prev) => {
-    if (prev)
-      prev.removeEventListener('keydown', handler, { capture: true })
-    if (popup)
-      popup.addEventListener('keydown', handler, { capture: true })
+  watch(useDockPopupWindow(), (popup, _, onCleanup) => {
+    if (!popup)
+      return
+    popup.addEventListener('keydown', handler, { capture: true })
+    onCleanup(() => popup.removeEventListener('keydown', handler, { capture: true }))
   })
 }
