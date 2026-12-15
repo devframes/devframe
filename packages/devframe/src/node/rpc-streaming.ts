@@ -57,10 +57,7 @@ export function createRpcStreamingServerHost(rpc: RpcFunctionsHost): RpcStreamin
     const record = state.streams.get(id)
     if (!record)
       return
-    if (record.retentionTimer) {
-      clearTimeout(record.retentionTimer)
-      record.retentionTimer = undefined
-    }
+    cancelRetention(record)
     for (const off of record.unbinders) off()
     state.streams.delete(id)
     debug('freed', state.name, id)
@@ -85,8 +82,8 @@ export function createRpcStreamingServerHost(rpc: RpcFunctionsHost): RpcStreamin
     record.retentionTimer = setTimeout(freeStreamNow, retention, state, id)
   }
 
-  function cancelRetention(record: ServerStreamRecord): void {
-    if (record.retentionTimer) {
+  function cancelRetention(record: ServerStreamRecord | undefined): void {
+    if (record?.retentionTimer) {
       clearTimeout(record.retentionTimer)
       record.retentionTimer = undefined
     }
@@ -257,9 +254,7 @@ export function createRpcStreamingServerHost(rpc: RpcFunctionsHost): RpcStreamin
         subscribers: new Set(),
         unbinders: [],
       }
-      const previous = state.streams.get(sink.id)
-      if (previous)
-        cancelRetention(previous)
+      cancelRetention(state.streams.get(sink.id))
       state.streams.set(sink.id, record)
 
       record.unbinders.push(

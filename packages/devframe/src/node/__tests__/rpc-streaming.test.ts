@@ -1,4 +1,4 @@
-import type { DevframeNodeContext, DevframeNodeRpcSession, DevframeNodeRpcSessionMeta, DevframeRpcClientFunctions, DevframeRpcServerFunctions } from 'devframe/types'
+import type { DevframeNodeContext, DevframeNodeRpcSessionMeta, DevframeRpcClientFunctions, DevframeRpcServerFunctions } from 'devframe/types'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createRpcStreamingClientHost } from 'devframe/client'
 import { DEVFRAME_EVENTS } from 'devframe/constants'
@@ -10,6 +10,7 @@ import { getPort } from 'get-port-please'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 
+import { createRpcSessionMeta } from '../../rpc/transports/session'
 import { RpcFunctionsHostImpl } from '../host-functions'
 
 vi.stubGlobal('WebSocket', WebSocket)
@@ -131,13 +132,11 @@ describe('outbound stream retention', () => {
   function setup() {
     const host = new RpcFunctionsHostImpl({} as DevframeNodeContext)
     host._asyncStorage = new AsyncLocalStorage()
-    const meta = {} as DevframeNodeRpcSessionMeta
-    const send = vi.fn<DevframeNodeRpcSession['rpc']['$callRaw']>()
-    const peer: Partial<DevframeNodeRpcSession['rpc']> = { $meta: meta, $callRaw: send }
-    const rpc = peer as DevframeNodeRpcSession['rpc']
-    host._rpcGroup = {
-      clients: [rpc],
-    } as typeof host._rpcGroup
+    const meta = createRpcSessionMeta()
+    host._rpcGroup = createRpcServer(host.functions)
+    const noop = () => {}
+    const [rpc] = host._rpcGroup.updateChannels(channels => channels.push({ meta, on: noop, post: noop }))
+    const send = vi.spyOn(rpc, '$callRaw')
     const channel = host.streaming.create<string>(name, { replayWindow: 2, closedStreamRetention: 100 })
     const subscribe = (id: string) => host._asyncStorage.run({ meta, rpc }, () => host.invokeLocal('devframe:streaming:subscribe', name, id))
     return {
