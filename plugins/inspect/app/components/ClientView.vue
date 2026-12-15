@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import type { ClientWebMcpState } from '../composables/client'
 import type { InvokeResult, RpcFunctionInfo } from '../connect'
-import ActionButton from '@antfu/design/components/Action/ActionButton.vue'
+import { Button } from '@ui-sdk/vue/button'
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/vue/collapsible'
+import { Textarea } from '@ui-sdk/vue/textarea'
 import { reactive, ref } from 'vue'
+import { button } from '../../../../design/design'
 import FunctionRow from './FunctionRow.vue'
 import JsonView from './JsonView.vue'
 
@@ -22,16 +25,18 @@ const argsInput = reactive<Record<string, string>>({})
 const toolArgsInput = reactive<Record<string, string>>({})
 const expanded = ref<string | null>(null)
 
-/** Result/pending key for a WebMCP tool, kept apart from function names. */
 function toolKey(name: string): string {
   return `webmcp:${name}`
 }
 
-function toggleTool(name: string): void {
-  expanded.value = expanded.value === name
-    ? null
-    : name
-  toolArgsInput[name] ??= '{}'
+function onToolOpenChange(name: string, open: boolean): void {
+  if (open) {
+    expanded.value = name
+    toolArgsInput[name] ??= '{}'
+  }
+  else if (expanded.value === name) {
+    expanded.value = null
+  }
 }
 
 function invoke(fn: RpcFunctionInfo): void {
@@ -104,20 +109,26 @@ function invokeTool(name: string): void {
         No WebMCP tools on this page.
       </div>
       <div v-else class="cards">
-        <div v-for="tool in webmcp.tools" :key="tool.name" class="card">
-          <div class="card-head" style="cursor: pointer; user-select: none;" @click="toggleTool(tool.name)">
-            <div class="chev i-ph-caret-right" :class="{ open: expanded === tool.name }" />
+        <Collapsible
+          v-for="tool in webmcp.tools"
+          :key="tool.name"
+          :open="expanded === tool.name"
+          class="card"
+          @open-change="(open) => onToolOpenChange(tool.name, open)"
+        >
+          <CollapsibleTrigger v-slot="{ state }" class="card-head card-head-trigger">
+            <span class="chev i-ph-caret-right" :class="{ open: state.open }" aria-hidden="true" />
             <span class="card-title">{{ tool.name }}</span>
             <span class="badge flag">{{ webmcp.live ? 'live' : 'projected' }}</span>
             <span v-if="tool.origin" class="badge flag">{{ tool.origin }}</span>
-          </div>
+          </CollapsibleTrigger>
           <div v-if="tool.source" class="id">
             client function: {{ tool.source }}
           </div>
           <p v-if="tool.description" class="desc">
             {{ tool.description }}
           </p>
-          <template v-if="expanded === tool.name">
+          <CollapsiblePanel>
             <template v-if="tool.inputSchema">
               <div class="label">
                 Input schema
@@ -129,18 +140,22 @@ function invokeTool(name: string): void {
               <div class="label">
                 Invoke (WebMCP args object)
               </div>
-              <textarea v-model="toolArgsInput[tool.name]" class="args" spellcheck="false" placeholder="{}" />
-              <div style="margin-top: 8px; display: flex; gap: 8px; align-items: center;">
-                <ActionButton
-                  variant="primary"
-                  size="sm"
-                  icon="i-ph-play-duotone"
-                  :loading="pending[toolKey(tool.name)]"
+              <Textarea
+                v-model="toolArgsInput[tool.name]"
+                :aria-label="`Arguments for ${tool.name}`"
+                class="args"
+                spellcheck="false"
+                placeholder="{}"
+              />
+              <div class="mt-2 flex items-center gap-2">
+                <Button
+                  :class="button({ variant: 'primary', size: 'sm' })"
                   :disabled="pending[toolKey(tool.name)]"
                   @click="invokeTool(tool.name)"
                 >
-                  {{ pending[toolKey(tool.name)] ? 'Invoking…' : 'Invoke' }}
-                </ActionButton>
+                  <span :class="pending[toolKey(tool.name)] ? 'i-ph-circle-notch animate-spin' : 'i-ph-play-duotone'" aria-hidden="true" />
+                  <span>{{ pending[toolKey(tool.name)] ? 'Invoking…' : 'Invoke' }}</span>
+                </Button>
               </div>
             </template>
             <p v-else-if="tool.source" class="note">
@@ -163,8 +178,8 @@ function invokeTool(name: string): void {
               />
               <JsonView v-else :value="(results[toolKey(tool.name)] as InvokeResult).error" :expand-depth="2" />
             </div>
-          </template>
-        </div>
+          </CollapsiblePanel>
+        </Collapsible>
       </div>
     </template>
   </div>

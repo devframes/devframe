@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import type { DevframeInspectCommandInfo } from '../connect'
-import ActionButton from '@antfu/design/components/Action/ActionButton.vue'
-import { computed, ref } from 'vue'
+import { Button } from '@ui-sdk/vue/button'
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/vue/collapsible'
+import { Textarea } from '@ui-sdk/vue/textarea'
+import { computed } from 'vue'
+import { button } from '../../../../design/design'
 import JsonView from './JsonView.vue'
 
 defineOptions({ name: 'CommandRow' })
@@ -12,7 +15,6 @@ const props = defineProps<{
   results: Record<string, any>
   pending: Record<string, boolean>
   isStatic: boolean
-  /** Nesting depth: 0 for top-level commands, 1 for their children. */
   depth?: number
 }>()
 
@@ -21,22 +23,16 @@ const emit = defineEmits<{
   (e: 'updateArgs', id: string, value: string): void
 }>()
 
-const expanded = ref(false)
-
 const clickable = computed(() =>
   props.cmd.hasHandler || !!props.cmd.description || !!props.cmd.children?.length,
 )
-
-function toggle(): void {
-  expanded.value = !expanded.value
-}
 </script>
 
 <template>
-  <div class="fn-row" :class="{ 'cmd-row-child': depth }">
-    <div class="fn-head" :class="{ clickable }" @click="toggle">
-      <div class="chev i-ph-caret-right" :class="{ open: expanded }" />
-      <span v-if="cmd.icon" :class="typeof cmd.icon === 'string' ? cmd.icon : 'i-ph-terminal-window-duotone'" class="cmd-icon" />
+  <Collapsible class="fn-row" :class="{ 'cmd-row-child': depth }">
+    <CollapsibleTrigger v-slot="{ state }" class="fn-head" :class="{ clickable }">
+      <span class="chev i-ph-caret-right" :class="{ open: state.open }" aria-hidden="true" />
+      <span v-if="cmd.icon" :class="typeof cmd.icon === 'string' ? cmd.icon : 'i-ph-terminal-window-duotone'" class="cmd-icon" aria-hidden="true" />
       <span class="cmd-title">{{ cmd.title }}</span>
       <span class="cmd-id mono">{{ cmd.id }}</span>
       <span class="fn-flags">
@@ -44,9 +40,9 @@ function toggle(): void {
         <span v-if="!cmd.hasHandler" class="badge flag" title="No handler, a group for its children">group</span>
         <span v-if="cmd.children?.length" class="badge flag">{{ cmd.children.length }} children</span>
       </span>
-    </div>
+    </CollapsibleTrigger>
 
-    <div v-if="expanded" class="fn-detail">
+    <CollapsiblePanel class="fn-detail">
       <p v-if="cmd.description" class="desc">
         {{ cmd.description }}
       </p>
@@ -55,18 +51,23 @@ function toggle(): void {
         <div class="label">
           Execute with positional args as a JSON array
         </div>
-        <textarea :value="argsInput[cmd.id]" class="args" spellcheck="false" placeholder="[]" @input="emit('updateArgs', cmd.id, ($event.target as HTMLTextAreaElement).value)" />
-        <div style="margin-top: 8px; display: flex; gap: 8px; align-items: center;">
-          <ActionButton
-            variant="primary"
-            size="sm"
-            icon="i-ph-play-duotone"
-            :loading="pending[cmd.id]"
+        <Textarea
+          :value="argsInput[cmd.id] ?? ''"
+          :aria-label="`Arguments for ${cmd.title}`"
+          class="args"
+          spellcheck="false"
+          placeholder="[]"
+          @value-change="(value) => emit('updateArgs', cmd.id, value)"
+        />
+        <div class="mt-2 flex items-center gap-2">
+          <Button
+            :class="button({ variant: 'primary', size: 'sm' })"
             :disabled="pending[cmd.id] || isStatic"
             @click.stop="emit('execute', cmd)"
           >
-            {{ pending[cmd.id] ? 'Running…' : 'Run' }}
-          </ActionButton>
+            <span :class="pending[cmd.id] ? 'i-ph-circle-notch animate-spin' : 'i-ph-play-duotone'" aria-hidden="true" />
+            <span>{{ pending[cmd.id] ? 'Running…' : 'Run' }}</span>
+          </Button>
           <span v-if="isStatic" class="note">read-only static backend, execution disabled</span>
         </div>
         <div v-if="results[cmd.id]" class="result">
@@ -106,6 +107,6 @@ function toggle(): void {
           />
         </div>
       </template>
-    </div>
-  </div>
+    </CollapsiblePanel>
+  </Collapsible>
 </template>
