@@ -4,6 +4,7 @@ import ActionButton from '@antfu/design/components/Action/ActionButton.vue'
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { t, tAround } from '../../i18n'
 import { useBranding } from '../../state/branding'
+import { useRpcConnectionFailed } from '../../utils/useRpcConnectionFailed'
 import OtpInput from '../display/OtpInput.vue'
 import BrandMark from '../icons/BrandMark.vue'
 
@@ -22,11 +23,28 @@ const hint = ref('')
 const verifying = ref(false)
 const otp = useTemplateRef<InstanceType<typeof OtpInput>>('otp')
 
+// The transport failed, so no code can be printed and no trust round-trip can
+// happen; show that instead of a code form that can never succeed.
+const transportFailed = useRpcConnectionFailed(props.context)
+const requestFailed = ref(false)
+const connectionFailed = computed(() => transportFailed.value || requestFailed.value)
+const connectionDetail = computed(() => {
+  const cause = props.context.rpc.connectionError?.cause
+  const message = cause instanceof Error
+    ? cause.message
+    : props.context.rpc.connectionError?.message
+  return message
+    ? t('auth.connectionDetail', { message })
+    : ''
+})
+
 // Ask the server to print its code banner the moment this view is needed;
 // the server dedupes per code, so re-opening the view doesn't spam the
 // terminal, and an already-authorized page never mounts this view at all.
 onMounted(() => {
-  props.context.rpc.requestAuthCode().catch(() => {})
+  props.context.rpc.requestAuthCode().catch(() => {
+    requestFailed.value = true
+  })
 })
 
 async function reissue() {
@@ -101,8 +119,26 @@ async function submit() {
         {{ t('auth.intro', { productName: branding.productName }) }}
       </p>
 
+      <!-- Connection failure -->
+      <div
+        v-if="connectionFailed"
+        class="mt6 w-full rounded-lg border border-base bg-base/60 shadow-sm p6 flex flex-col items-center gap-2"
+        role="alert"
+      >
+        <div class="i-ph-warning-fill text-amber text-2xl" aria-hidden="true" />
+        <p class="text-sm font-medium">
+          {{ t('auth.connectionTitle') }}
+        </p>
+        <p class="text-sm op-fade leading-relaxed">
+          {{ t('auth.connectionBody') }}
+        </p>
+        <p v-if="connectionDetail" class="text-xs op-mute font-mono break-all">
+          {{ connectionDetail }}
+        </p>
+      </div>
+
       <!-- Card -->
-      <div class="mt6 w-full rounded-lg border border-base bg-base/60 shadow-sm p6 flex flex-col items-center gap-4">
+      <div v-else class="mt6 w-full rounded-lg border border-base bg-base/60 shadow-sm p6 flex flex-col items-center gap-4">
         <div class="flex flex-col items-center gap-1">
           <p class="text-sm op-fade">
             {{ findCode[0] }}<span class="font-mono text-primary-600 dark:text-primary-300">{{ t('auth.sixDigitCode') }}</span>{{ findCode[1] }}
@@ -161,7 +197,7 @@ async function submit() {
         </ActionButton>
       </div>
 
-      <p class="mt4 text-xs op-mute max-w-92 leading-relaxed">
+      <p v-if="!connectionFailed" class="mt4 text-xs op-mute max-w-92 leading-relaxed">
         {{ t('auth.magicLink') }}
       </p>
     </div>

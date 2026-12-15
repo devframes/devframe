@@ -21,6 +21,7 @@
 
   "dock.settings": "設定",
   "dock.unauthorized": "未授權",
+  "dock.connectionError": "連線錯誤",
   "dock.edgePosition": "邊緣位置",
   "dock.floatMode": "浮動模式",
   "dock.popup": "彈出視窗",
@@ -135,6 +136,9 @@
   "auth.reissueFailed": "無法請求新的驗證碼，請重試。",
   "auth.mismatch": "驗證碼不符。請查看終端機後重試。",
   "auth.failed": "授權時發生問題，請重試。",
+  "auth.connectionTitle": "連線失敗",
+  "auth.connectionBody": "頁面無法與伺服器建立連線,因此沒有輸出授權碼。請檢查瀏覽器主控台、頁面的 Content-Security-Policy (connect-src)、反向代理以及伺服器日誌。",
+  "auth.connectionDetail": "詳細資料:{message}",
 
   "iframe.crossOrigin": "跨來源",
   "iframe.crossOriginHint": "跨來源 iframe",
