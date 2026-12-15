@@ -36,6 +36,104 @@ function formatIssues(issues: readonly StandardSchemaV1.Issue[]): string {
 }
 
 /**
+ * Sync-first variant of {@link validateRpcArgs}: avoids allocating a Promise
+ * or copying `args` when every schema validator is synchronous (the common
+ * case for `simple-schema`, `valibot`, `zod`, etc.). Returns `undefined` when
+ * validation passed synchronously, or a `Promise<void>` if a validator is
+ * asynchronous.
+ *
+ * @internal
+ */
+export function validateRpcArgsFast(
+  name: string,
+  argsSchema: RpcArgsSchema | undefined,
+  args: readonly unknown[],
+): void | Promise<void> {
+  if (!argsSchema || argsSchema.length === 0)
+    return
+
+  for (let index = 0; index < argsSchema.length; index++) {
+    const schema = argsSchema[index]
+    if (!schema)
+      continue
+    const result = schema['~standard'].validate(args[index])
+    if (result instanceof Promise)
+      return continueValidateArgsAsync(name, argsSchema, args, index, result)
+    if (result.issues) {
+      throw diagnostics.DF0043({
+        name,
+        index,
+        issues: formatIssues(result.issues),
+      })
+    }
+  }
+}
+
+async function continueValidateArgsAsync(
+  name: string,
+  argsSchema: RpcArgsSchema,
+  args: readonly unknown[],
+  startIndex: number,
+  pending: Promise<StandardSchemaV1.Result<unknown>>,
+): Promise<void> {
+  const first = await pending
+  if (first.issues) {
+    throw diagnostics.DF0043({
+      name,
+      index: startIndex,
+      issues: formatIssues(first.issues),
+    })
+  }
+  for (let index = startIndex + 1; index < argsSchema.length; index++) {
+    const schema = argsSchema[index]
+    if (!schema)
+      continue
+    const result = await runStandardSchema(schema, args[index])
+    if (result.issues) {
+      throw diagnostics.DF0043({
+        name,
+        index,
+        issues: formatIssues(result.issues),
+      })
+    }
+  }
+}
+
+/**
+ * Sync-first variant of {@link validateRpcReturn}: returns `value` directly
+ * when the schema validator is synchronous, or a `Promise<unknown>` if async.
+ *
+ * @internal
+ */
+export function validateRpcReturnFast<T>(
+  name: string,
+  returnSchema: RpcReturnSchema | undefined,
+  value: T,
+): T | Promise<T> {
+  if (!returnSchema)
+    return value
+  const result = returnSchema['~standard'].validate(value)
+  if (result instanceof Promise) {
+    return result.then((resolved) => {
+      if (resolved.issues) {
+        throw diagnostics.DF0044({
+          name,
+          issues: formatIssues(resolved.issues),
+        })
+      }
+      return value
+    })
+  }
+  if (result.issues) {
+    throw diagnostics.DF0044({
+      name,
+      issues: formatIssues(result.issues),
+    })
+  }
+  return value
+}
+
+/**
  * Validate positional arguments against their declared schemas. Only
  * indices with a schema are checked; extra arguments pass through
  * untouched. Throws `DF0038` on the first failing argument.
@@ -53,23 +151,9 @@ export async function validateRpcArgs(
   args: readonly unknown[],
 ): Promise<unknown[]> {
   const original = args.slice()
-  if (!argsSchema || argsSchema.length === 0)
-    return original
-
-  for (let index = 0; index < argsSchema.length; index++) {
-    const schema = argsSchema[index]
-    if (!schema)
-      continue
-    const result = await runStandardSchema(schema, args[index])
-    if (result.issues) {
-      throw diagnostics.DF0043({
-        name,
-        index,
-        issues: formatIssues(result.issues),
-      })
-    }
-  }
-
+  const pending = validateRpcArgsFast(name, argsSchema, args)
+  if (pending)
+    await pending
   return original
 }
 
@@ -86,14 +170,5 @@ export async function validateRpcReturn(
   returnSchema: RpcReturnSchema | undefined,
   value: unknown,
 ): Promise<unknown> {
-  if (!returnSchema)
-    return value
-  const result = await runStandardSchema(returnSchema, value)
-  if (result.issues) {
-    throw diagnostics.DF0044({
-      name,
-      issues: formatIssues(result.issues),
-    })
-  }
-  return value
+  return await validateRpcReturnFast(name, returnSchema, value)
 }

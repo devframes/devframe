@@ -90,31 +90,21 @@ describe('strictJsonStringify', () => {
       .toThrowError(/plugin:my-fn/)
   })
 
-  it('walks each node only once (single pass)', () => {
-    const replacerCalls: string[] = []
-    const orig = JSON.stringify
-    const spy = vi.spyOn(JSON, 'stringify').mockImplementation((value, replacer) => {
-      const wrappedReplacer
-        = typeof replacer === 'function'
-          ? function (this: unknown, key: string, val: unknown) {
-            replacerCalls.push(key)
-            return (replacer as (k: string, v: unknown) => unknown).call(this, key, val)
-          }
-          : replacer
-      return orig(value, wrappedReplacer as any)
-    })
+  it('delegates serialization to native JSON.stringify without a replacer', () => {
+    const spy = vi.spyOn(JSON, 'stringify')
     try {
-      strictJsonStringify({
+      const result = strictJsonStringify({
         a: 1,
         b: {
           c: [2, 3],
         },
       })
+      expect(result).toBe('{"a":1,"b":{"c":[2,3]}}')
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(spy.mock.calls[0]).toHaveLength(1)
     }
     finally {
       spy.mockRestore()
     }
-    // 1 root + a + b + c + [0] + [1] = 6 nodes
-    expect(replacerCalls).toEqual(['', 'a', 'b', 'c', '0', '1'])
   })
 })

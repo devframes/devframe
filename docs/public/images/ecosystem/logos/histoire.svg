@@ -1,0 +1,5 @@
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <rect width="314.30923" height="406.60901" x="-26.565063" y="134.75079" ry="8" fill="#34d399" opacity="0.5" transform="rotate(-23.821262)" />
+  <rect width="314.30923" height="406.60901" x="77.571838" y="72.808708" ry="8" fill="#34d399" transform="rotate(-4.5744534)" />
+  <path d="M 359.38947,355.95134 320.72935,176.52942 238.34613,238.94118 Z M 273.64124,273.06608 152.59788,156.05591 191.25804,335.47786 Z" fill="#b4fae2" stroke="#b4fae2" stroke-width="8.34923" stroke-linejoin="round" />
+</svg>

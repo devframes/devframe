@@ -4,7 +4,6 @@ import type { ConnectionMeta } from '../types/context'
 import type { DevframeDefinition, DevframeDeploymentKind, McpAuthorization, McpSetting } from '../types/devframe'
 import type { McpPrompt, McpResourcesChangedHook, McpResourceTemplate } from '../types/mcp'
 import { cleanDoubleSlashes, withLeadingSlash, withoutLeadingSlash, withTrailingSlash } from 'devframe/utils/url'
-import { getPort } from 'get-port-please'
 import { DEVFRAME_MCP_ROUTE } from '../constants'
 import { importAgenticMcp, isAgenticInstalled, warnAgenticMcpMissingOnce } from '../node/agentic'
 import { relativeDiscoveryPath } from '../node/utils'
@@ -51,6 +50,7 @@ export async function resolveDevServerPort(
 ): Promise<number> {
   const host = options.host ?? def.cli?.host ?? 'localhost'
   const port = options.defaultPort ?? def.cli?.port ?? DEFAULT_PORT
+  const { getPort } = await import('get-port-please')
   // Only include optional fields when set, because `get-port-please` spreads
   // user options over its defaults, so `portRange: undefined` would
   // wipe out the internal `[]` and crash on iteration.

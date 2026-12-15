@@ -12,7 +12,9 @@ export function createEventEmitter<
     event: K,
     ...args: Parameters<Events[K]>
   ) {
-    const callbacks = _listeners[event] || []
+    const callbacks = _listeners[event]
+    if (!callbacks)
+      return
     for (let i = 0, length = callbacks.length; i < length; i++) {
       const callback = callbacks[i]
       if (callback)

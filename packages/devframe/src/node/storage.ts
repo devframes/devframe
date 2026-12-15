@@ -34,17 +34,17 @@ export function createStorage<T extends object>(options: CreateStorageOptions<T>
   } = options
 
   let initialValue: T = options.initialValue
-  if (fs.existsSync(options.filepath)) {
-    try {
-      const savedValue = safeJsonParse<T>(fs.readFileSync(options.filepath, 'utf-8'))
-      initialValue = mergeInitialValue
-        ? mergeInitialValue(options.initialValue, savedValue)
-        : savedValue
-    }
-    catch (error) {
+  try {
+    const savedValue = safeJsonParse<T>(fs.readFileSync(options.filepath, 'utf-8'))
+    initialValue = mergeInitialValue
+      ? mergeInitialValue(options.initialValue, savedValue)
+      : savedValue
+  }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException | undefined)?.code !== 'ENOENT') {
       diagnostics.DF0012({ filepath: options.filepath, cause: error }, { method: 'warn' })
-      initialValue = options.initialValue
     }
+    initialValue = options.initialValue
   }
 
   const state = createSharedState<T>({
