@@ -316,7 +316,6 @@ function resolveWsBinding(port: number | undefined, httpServer: NodeHttpServer |
       }
 }
 
-/** Forward only the options a caller actually set. */
 function pickDefined<T, K extends keyof T>(source: T, keys: readonly K[]): Partial<Pick<T, K>> {
   const out: Partial<Pick<T, K>> = {}
   for (const key of keys) {

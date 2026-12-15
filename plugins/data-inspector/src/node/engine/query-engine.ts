@@ -1,24 +1,11 @@
 /// <reference path="./jora.d.ts" />
 /**
- * Isomorphic jora execution. Runs server-side against LIVE objects (dev,
- * inject-endpoint attach) and browser-side against NORMALIZED datasets (static
- * exports), so the same saved query works in both worlds:
+ * Isomorphic jora execution: runs node-side on live objects and browser-side on
+ * normalized static exports. Map/Set bridge methods handle live collections,
+ * Map-shaped facades, and normalized `{ $type: 'Map', value }` forms.
  *
- *   - the Map/Set bridge methods duck-type live collections, Map-shaped
- *     facades (Vite 8's compat module graph), AND the normalizer's tagged
- *     forms (`{ $type: 'Map', value }`), keeping queries portable;
- *   - suggestions come from jora's stat mode, flattened into plain
- *     RPC-safe completion items.
- *
- * jora itself loads lazily, on the first query: `import('jora')` only runs
- * once `runQuery`/`runQueryAtPath`/`suggest` are actually called, so simply
- * registering the data-inspector's RPC functions (which happens on every
- * host that sets it up, whether or not anyone opens the panel) never pays
- * for parsing jora. jora is a `devDependency` (`catalog:inlined` in the
- * workspace catalog) rather than a regular `dependency`, so tsdown vendors
- * it straight into this package's own `dist` on both the node and browser
- * builds; the on-demand `import()` resolves a local chunk, and neither
- * side needs consumers to install jora themselves.
+ * `jora` is bundled via `catalog:inlined` and imported lazily on first query so
+ * registering RPC functions pays no parse cost until the panel is used.
  */
 import type { Jora } from 'jora'
 import type { NodePath, QueryOutcome, SuggestItem, SuggestOutcome } from './contract'

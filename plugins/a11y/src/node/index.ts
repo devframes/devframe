@@ -20,20 +20,9 @@ const distDir: RemoteAssets = {
 }
 
 /**
- * Absolute path to the built **client script** module (`dist/client-script/index.mjs`),
- * the dock client script the client runtime imports into the host page to scan
- * it (its default export boots the script; importing it does too).
- *
- * The definition already declares this as its dock `clientScript`, so a hub
- * serves it with no host wiring. Exported for hosts that mount the module
- * themselves (e.g. via `/@fs/` under Vite). Requires the built bundle
- * (`pnpm -C plugins/a11y build`).
- *
- * Resolved through the package's own `./client-script` export, since a
- * bundler may hoist this module into a shared chunk whose on-disk depth
- * differs from the entry's, breaking an `import.meta.url`-relative path.
- * The relative fallback covers an unbuilt bundle (resolution then fails),
- * where downstream `existsSync` checks degrade gracefully.
+ * Absolute path to the built client-script bundle (`dist/client-script/index.mjs`).
+ * Resolved via `./client-script` export so chunk hoisting does not break relative
+ * paths; falls back to the relative path when unbuilt so `existsSync` checks handle it.
  */
 export const a11yClientScriptBundlePath: string = resolveClientScriptBundle()
 
@@ -74,7 +63,7 @@ export interface A11yDevframeOptions {
   defaultHighlight?: boolean
   /** axe-core configuration. */
   axe?: {
-    /** Rule tags to run (defaults to the broadened WCAG 2.0–2.2 + best-practice set). */
+    /** Rule tags to run (defaults to WCAG 2.0-2.2 + best-practice). */
     tags?: string[]
     /** Extra axe `run` options merged over the defaults. */
     runOptions?: Record<string, unknown>

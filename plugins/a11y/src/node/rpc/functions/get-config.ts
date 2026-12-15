@@ -33,7 +33,7 @@ export interface A11yRuntimeConfig {
   defaultHighlight?: boolean
   /** axe configuration. */
   axe?: {
-    /** Rule tags to run (defaults to the broadened WCAG 2.0–2.2 + best-practice set). */
+    /** Rule tags to run (defaults to WCAG 2.0-2.2 + best-practice). */
     tags?: string[]
     /** Extra axe `run` options merged over the defaults. */
     runOptions?: Record<string, unknown>

@@ -20,20 +20,13 @@ const debugCache = createDebug('devframe:remote-assets:cache')
 const MANIFEST_FILENAME = '.manifest.json'
 
 /**
- * Upstream response headers replayed to the browser. Everything outside this
- * list is dropped, because it describes the *provider's* transfer rather than
- * the file: hop-by-hop and encoding headers no longer match the body `fetch`
- * already decoded, and a CDN's policy headers (`set-cookie`, `cache-control`,
- * framing/CSP) belong to its origin, so replaying them under the dev server's
- * origin could just as well break the iframe these assets render in.
+ * Upstream headers forwarded to the browser. All others are dropped because
+ * `fetch` already decoded the body and CDN policy headers (`set-cookie`,
+ * `cache-control`, framing/CSP) belong to the provider origin.
  */
 const PROXIED_HEADERS = ['content-language', 'etag', 'last-modified'] as const
 
 const CACHE_CONTROL_HEADER = 'no-store'
-
-// ---------------------------------------------------------------------------
-// Providers
-// ---------------------------------------------------------------------------
 
 interface TreeNode { type: 'file' | 'directory', name?: string, path?: string, files?: TreeNode[] }
 
@@ -92,15 +85,9 @@ function resolveProvider(assets: RemoteAssets): { provider: RemoteAssetsProvider
     : { provider: p, name: 'custom' }
 }
 
-// ---------------------------------------------------------------------------
-// Locally installed package resolution
-// ---------------------------------------------------------------------------
-
 /**
- * Resolve a locally installed copy of `assets.package` from
- * `assets.resolveFrom`'s dependency graph and return its assets directory,
- * or `undefined` when the package (or directory) is absent. A different
- * installed version warns (`DF0062`); a different major throws (`DF0061`).
+ * Resolve a locally installed copy of `assets.package` from `assets.resolveFrom`.
+ * Warns (`DF0062`) on version mismatch; throws (`DF0061`) on major mismatch.
  */
 function resolveInstalled(assets: RemoteAssets): string | undefined {
   if (assets.resolveFrom == null)
@@ -128,10 +115,6 @@ function resolveInstalled(assets: RemoteAssets): string | undefined {
     ? dir
     : undefined
 }
-
-// ---------------------------------------------------------------------------
-// Store
-// ---------------------------------------------------------------------------
 
 function contentTypeFor(filePath: string): string {
   const type = lookup(filePath)
@@ -200,15 +183,9 @@ function candidatePaths(prefix: string, cleaned: string): string[] {
 }
 
 /**
- * Resolve the safe destination for a provider-listed `filePath` beneath
- * `prefix`, materializing into the already-resolved `root`, or `null` when
- * the entry is unsafe or lies outside the selected `prefix`. A compromised
- * provider is an untrusted boundary even though the built-in jsDelivr/unpkg
- * listings never emit any of this: reject an absolute path, a backslash
- * (never normalized into a separator; Windows-style traversal stays rejected
- * on every platform), and any suffix whose resolved destination would land
- * outside `root`. `target === root` is deliberately unsafe too: it names the
- * directory itself, never a writable file.
+ * Resolve a safe destination under `root` for a provider-listed `filePath`
+ * beneath `prefix`, or `null` if unsafe. Rejects backslashes, absolute paths,
+ * escapes outside `root`, and `target === root`.
  */
 function materializeTarget(filePath: string, prefix: string, root: string): string | null {
   if (filePath.includes('\\') || isAbsolute(filePath) || !filePath.startsWith(prefix))
@@ -241,10 +218,7 @@ function createStore(assets: RemoteAssets, cacheDir: string): RemoteAssetsStore 
     if (assets.offline || !provider.listFiles)
       return null
     try {
-      // A listing failure is not fatal; requests degrade to probing the
-      // provider per candidate. Only a file that can't be fetched at all
-      // surfaces to the user (`DF0060`, and the fallback page that carries
-      // it into the viewer; see `remoteErrorPage` in `serve-static`).
+      // Listing failure is non-fatal; requests fall back to per-candidate probes.
       const files = await provider.listFiles(normalized.package, normalized.version, fetchImpl)
       await mkdir(cacheDir, { recursive: true })
       await writeFile(manifestFile, JSON.stringify(files), 'utf8').catch(() => {})
@@ -330,9 +304,7 @@ function createStore(assets: RemoteAssets, cacheDir: string): RemoteAssetsStore 
       await res.body?.cancel().catch(() => {})
       throw diagnostics.DF0060({ url, package: normalized.package, reason: `HTTP ${res.status}` })
     }
-    // The body is consumed twice, once by the client and once by the cache
-    // writer, so the client gets a fresh `Response` over its own branch of
-    // the tee; `res` itself is unusable from here on (the tee locked its body).
+    // Tee the body for the client and cache writer; tee locks `res.body`.
     const [toClient, toCache] = res.body.tee()
     void persist(filePath, toCache)
     return new Response(toClient, {
@@ -422,17 +394,10 @@ function errText(error: unknown): string {
     : String(error)
 }
 
-// ---------------------------------------------------------------------------
-// Validation
-// ---------------------------------------------------------------------------
-
-// npm package name rules (github.com/npm/validate-npm-package-name), and an
-// exact semver version, both interpolated into CDN URLs and the cache path,
-// so they must not carry separators, `@`, or traversal segments.
+// Strict npm package name and exact semver (interpolated into CDN URLs and cache paths).
 const PACKAGE_NAME_RE = /^(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/
 const VERSION_RE = /^\d+\.\d+\.\d+(?:-[a-z0-9-]+(?:\.[a-z0-9-]+)*)?(?:\+[a-z0-9-]+(?:\.[a-z0-9-]+)*)?$/i
 
-/** Reject a {@link RemoteAssets} with an unsafe package name or version (`DF0065`). */
 function assertValidRemoteAssets(assets: RemoteAssets): void {
   if (assets.package.length > 214 || !PACKAGE_NAME_RE.test(assets.package))
     throw diagnostics.DF0065({ field: 'package', value: assets.package })
@@ -440,25 +405,13 @@ function assertValidRemoteAssets(assets: RemoteAssets): void {
     throw diagnostics.DF0065({ field: 'version', value: assets.version })
 }
 
-// ---------------------------------------------------------------------------
-// Source resolution
-// ---------------------------------------------------------------------------
-
 /**
- * Normalize a {@link StaticAssetsSource} into something servable: a local
- * directory (strings pass through; a remote source short-circuits to a
- * locally installed copy of its package when present) or a caching
- * {@link RemoteAssetsStore} back-proxy. Remote caches live under
- * `<projectStorageDir>/.remote-assets/<package>@<version>/`.
+ * Resolve a {@link StaticAssetsSource} to a local directory (passing strings
+ * through or using a locally installed package) or a caching {@link RemoteAssetsStore}
+ * under `<projectStorageDir>/.remote-assets/<package>@<version>/`.
  *
- * A remote source's `package`/`version` are validated first (`DF0065`); both
- * are interpolated into CDN URLs and the cache path.
- *
- * `defaultResolveFrom` (typically the declaring devframe's `importMetaUrl`)
- * supplies a `resolveFrom` base for a remote source that doesn't set one:
- * it is applied only when `source.resolveFrom` is `undefined`, so an explicit
- * per-source string still wins and an explicit `null` still opts out of the
- * installed-copy lookup.
+ * Validates remote `package`/`version` (`DF0065`). `defaultResolveFrom` applies
+ * only when `source.resolveFrom` is `undefined` (`null` opts out).
  */
 export function resolveStaticAssetsSource(
   source: StaticAssetsSource,

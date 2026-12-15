@@ -369,8 +369,7 @@ export function createRpcStreamingServerHost(rpc: RpcFunctionsHost): RpcStreamin
     meta.subscribedStreams.clear()
   }
 
-  // Inbound: end each reader with an error so the consuming handler exits
-  // cleanly. Each inbound is owned by one session, so free it outright.
+  // End inbound readers with an error so consuming handlers exit; each is owned by one session.
   function endInboundUploads(meta: DevframeNodeRpcSessionMeta): void {
     if (!meta.uploadingStreams)
       return

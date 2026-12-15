@@ -47,11 +47,7 @@ export interface CreateStreamSinkOptions {
 export interface StreamSink<T> {
   /** Stable id used by clients to subscribe. */
   readonly id: string
-  /**
-   * Aborts when the consumer cancels (server-side) or when the transport
-   * loses every subscriber. Producers should poll `signal.aborted` and exit
-   * cleanly.
-   */
+  /** Aborts when a consumer cancels or all subscribers disconnect; producers check `signal.aborted` to stop. */
   readonly signal: AbortSignal
   /** `true` after `close()` / `error()`. Further writes throw. */
   readonly closed: boolean

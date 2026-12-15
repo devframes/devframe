@@ -24,190 +24,69 @@ import { relativeDiscoveryPath } from '../node/utils'
 import { loadAutoMcpAdapter, normalizeBasePath, resolveDevServerPort, resolveMcpConfig } from './_shared'
 
 export interface InitDevframeOptions {
-  /**
-   * Mount base the handler answers under (e.g. `/__my-tool/`), required so
-   * the mount path is explicit at the call site. A handler is by definition
-   * mounted *inside* a host app's origin; the resolved value is echoed back
-   * as {@link DevframeInstance.base} so route/middleware code references it
-   * instead of repeating the string. `resolveBasePath(def, 'hosted')` gives
-   * the conventional `def.basePath ?? /__<id>/`.
-   */
+  /** Required mount base (e.g. `/__my-tool/`), echoed as {@link DevframeInstance.base}. */
   base: string
-  /**
-   * Override the definition's `clientAssets`.
-   * When it is unset (or `false` is passed to suppress the definition's
-   * own client assets), the handler runs in **bridge mode**: only
-   * `__connection.json`, the WS endpoint, and the MCP route (when enabled) are
-   * served; the SPA is hosted elsewhere.
-   */
+  /** Override `def.clientAssets`; `false` or unset runs in bridge mode (no SPA). */
   distDir?: StaticAssetsSource | false
-  /**
-   * Share the host's `node:http` server for the WebSocket RPC endpoint: the
-   * upgrade listener binds to `<base>__ws` on this server, so no extra port
-   * is needed and the socket follows the app through proxies/HTTPS. Hosts
-   * whose handlers never see upgrades (Next.js route handlers, Nitro,
-   * Rsbuild) ask for a side-car instead with `ws: { sidecar: true }`; hosts
-   * that own their upgrade routing wire {@link DevframeInstance.attach} /
-   * {@link DevframeInstance.handleUpgrade} themselves.
-   */
+  /** Shared `node:http` server for WS upgrades at `<base>__ws`. */
   server?: NodeHttpServer
   /**
-   * Explicit control over how the browser reaches the RPC WebSocket,
-   * advertised in `__connection.json`. The **local binding** resolves in
-   * precedence order `ws.port` (pinned side-car) > `server` (shared upgrade)
-   * > `ws.sidecar` (auto-port side-car) > none (the host drives the socket
-   * through {@link DevframeInstance.attach}). `ws.url` controls the
-   * advertisement* only: the browser dials it verbatim (a tunnel/relay),
-   * while the local binding keeps following the options above; on its
-   * own it means an external server owns both the transport and its auth.
-   * Pass `false` to serve no WebSocket at all; clients connect over the
-   * SSE endpoint instead (`backend: 'sse'`).
+   * RPC WebSocket binding (precedence: `ws.port` > `server` > `ws.sidecar` > manual `attach`).
+   * `ws.url` overrides only the advertised URL. Pass `false` for SSE-only (`backend: 'sse'`).
    */
   ws?: DevframeWsOptions | false
-  /**
-   * SSE RPC endpoint control, enabled by default at `<base>__sse` as the
-   * more portable transport alongside the WebSocket. Pass `false` to
-   * disable, or a {@link DevframeSseOptions} to rename the route.
-   */
+  /** SSE RPC endpoint at `<base>__sse` (enabled by default). Pass `false` to disable. */
   sse?: boolean | DevframeSseOptions
-  /**
-   * Bind host for a side-car WebSocket server (default: `def.cli?.host ??
-   * 'localhost'`). Irrelevant for the `server` / `ws.url` tiers.
-   */
+  /** Bind host for a side-car WS server (default: `def.cli?.host ?? 'localhost'`). */
   host?: string
   /**
-   * Authentication for the RPC endpoint. A handler mounted inside an app
-   * server is reachable by anything that can open its socket, so it **gates
-   * by default**: when unset (or `true`), devframe's interactive OTP handler
-   * is wired and its code/link banner prints when an untrusted client asks
-   * for a code (the client's `requestAuthCode()`). Pass a
-   * {@link DevframeAuthHandler} for a custom scheme, or `false` to opt out
-   * for a single-user localhost setup that owns the trust boundary another
-   * way. Ignored for the `ws.url` tier, since the server behind that URL owns auth.
+   * RPC auth: `true` (default, interactive OTP), custom {@link DevframeAuthHandler},
+   * or `false` (localhost-only opt-out). Ignored when `ws.url` is used alone.
    */
   auth?: boolean | DevframeAuthHandler
-  /**
-   * Expose a route-based MCP server (Streamable-HTTP) at `<base>__mcp` and
-   * advertise it in `__connection.json`. `undefined` falls through to the
-   * `'auto'` default (mount once the agent surface is non-empty). See
-   * {@link McpSetting}.
-   */
+  /** Route-based MCP endpoint at `<base>__mcp` (default `'auto'`). See {@link McpSetting}. */
   mcp?: McpSetting
   /**
-   * Public origin the host app is reachable at (e.g. `http://localhost:3000`),
-   * or a getter for hosts that resolve it late. Backs the auth banner's magic
-   * link and absolute dock URLs. When omitted (or the getter returns a falsy
-   * value), it is derived from a served request, but only when that request's
-   * own origin is loopback or exactly matches an `allowedOrigins` entry; a raw
-   * inbound `Host`/URL authority and forwarded headers are never adopted. Set
-   * this explicitly for a non-loopback deployment (proxy, LAN, public host).
+   * Public origin (or getter) for magic links and absolute dock URLs.
+   * When omitted, derived only from loopback or `allowedOrigins` requests (never raw `Host`/forwarded headers).
    */
   origin?: string | (() => string)
-  /**
-   * Publish this instance in the global registry (`~/.devframe/instances/`)
-   * so discovery tooling (`devframe connect`, the inspect plugin's Instances
-   * tab) finds it without port guessing. Registration is a dynamic import
-   * that fires once the public origin resolves and is torn down on
-   * {@link DevframeInstance.close}. Defaults to off; pass `true` to enable, or
-   * an object to override individual record fields (`id`, `name`, `mcp`, …).
-   */
+  /** Register in `~/.devframe/instances/` for `devframe connect` discovery (`false` by default). */
   register?: boolean | Partial<DevframeInstanceRecord>
-  /** Parsed flag bag forwarded to `def.setup(ctx, { flags })`. */
+  /** Parsed flags forwarded to `def.setup(ctx, { flags })`. */
   flags?: Record<string, unknown>
-  /**
-   * Extra origins to accept on the WS upgrade beyond the loopback default.
-   * Add your LAN/tunnel origin here when reaching the tool from another
-   * host. Pass `false` to disable origin checking entirely (not
-   * recommended). Default: loopback-only.
-   */
+  /** Extra allowed WS upgrade origins beyond loopback, or `false` to disable (not recommended). */
   allowedOrigins?: readonly string[] | WsOriginRegistry | false
-  /**
-   * h3 app to mount the handler's routes on. When omitted a fresh internal
-   * app is created, the common middleware case. An adapter that owns the
-   * whole server (e.g. `createDevServer`) passes its own app so callers can
-   * compose custom routes ahead of devframe's.
-   */
+  /** Existing h3 app to mount routes onto (default: fresh internal app). */
   app?: H3
-  /**
-   * Override where persisted devframe state lives, per
-   * `DevframeHost.getStorageDir`. Defaults to the standalone host layout
-   * (`.devframe/`, `node_modules/.<id>/devframe/`, `~/.<id>/devframe/`).
-   */
+  /** Override persisted state storage paths per {@link DevframeStorageScope}. */
   getStorageDir?: (scope: DevframeStorageScope) => string
-  /**
-   * Destroy upgrade requests on a shared `server` that don't match the WS
-   * route, instead of leaving them for the host's own upgrade handlers.
-   * Enable when devframe's adapter owns the server outright (nothing else
-   * handles its upgrades) so off-route clients are rejected promptly.
-   * Default: `false` (coexist-friendly).
-   */
+  /** Destroy unmatched WS upgrades on a shared `server` (default `false`). */
   destroyUnmatchedUpgrades?: boolean
-  /**
-   * Called once per new RPC connection, right after its session is created.
-   * Forwarded verbatim to the underlying transport.
-   */
+  /** Invoked when a new RPC connection session opens. */
   onPeerConnect?: (connection: DevframeRpcConnection, session: DevframeNodeRpcSession) => void
-  /**
-   * Called once per closed RPC connection, right after the transport's own
-   * disconnect bookkeeping runs.
-   */
+  /** Invoked after an RPC connection closes. */
   onPeerDisconnect?: (connection: DevframeRpcConnection, meta: DevframeNodeRpcSessionMeta) => void
 }
 
 export interface DevframeInstance {
-  /**
-   * The normalized mount base this instance answers under (leading and
-   * trailing slash, e.g. `/__my-tool/`). Reference it when wiring the mount
-   * (route guards, middleware path checks) instead of repeating the
-   * string.
-   */
+  /** Normalized mount base with leading and trailing slashes (e.g. `/__my-tool/`). */
   base: string
-  /**
-   * Web-standard request handler; mount it on a catch-all route under
-   * {@link DevframeInstance.base} (Next.js route handler, SvelteKit
-   * `+server.ts`, Hono `c.req.raw`, Nitro `toWebRequest(event)`, …).
-   * Requests outside the base 404.
-   */
+  /** Web Standard request handler for catch-all routes under {@link base}; 404 outside. */
   handler: (request: Request) => Promise<Response>
-  /**
-   * Connect/Express-style middleware over the same surface, for
-   * `viteServer.middlewares.use(handler.nodeMiddleware)` or any other
-   * node middleware stack. Mount it un-prefixed: paths outside the base
-   * call `next()` so the rest of the stack keeps working. At base `/`, a
-   * path no devframe route answers calls `next()` too, so the host app
-   * keeps its own pages.
-   */
+  /** Connect/Express middleware; calls `next()` outside {@link base} (or on unmatched paths at `/`). */
   nodeMiddleware: (req: IncomingMessage, res: ServerResponse, next?: (err?: unknown) => void) => void
-  /**
-   * Route a host server's `upgrade` events to the RPC socket, returning a
-   * detach function, the manual counterpart to the `server` option, for
-   * hosts that get their `node:http` server only after the instance exists.
-   * Available on the default tier; a configured transport (`server`,
-   * `ws.port`, `ws.sidecar`, `ws.url`) already owns the socket and reports
-   * `DF0055` / `DF0056` instead.
-   */
+  /** Attach a host server's `upgrade` events (returns detach fn). Reports `DF0055`/`DF0056` if transport is already configured. */
   attach: (server: NodeHttpServer) => () => void
-  /**
-   * Complete a single `upgrade` event on the RPC socket, for hosts that
-   * already own an `upgrade` listener: `server.on('upgrade',
-   * instance.handleUpgrade)`. Same availability as
-   * {@link DevframeInstance.attach}.
-   */
+  /** Handle a single `upgrade` event from a host-owned listener. Same availability as {@link attach}. */
   handleUpgrade: (req: IncomingMessage, socket: Duplex, head: Buffer) => void
-  /**
-   * Resolves once `def.setup` has run and the WebSocket binding is live.
-   * `handler`/`nodeMiddleware` await it internally, so hosts never race
-   * initialization; await it yourself only when you need the timing.
-   */
+  /** Resolves once `def.setup` and WS binding complete (awaited internally by `handler`/`nodeMiddleware`). */
   ready: Promise<void>
-  /** The node context, once initialized, for advanced wiring (own WS transport, extra RPC registration). */
+  /** Initialized node context for advanced wiring. */
   context: Promise<DevframeNodeContext>
-  /**
-   * The `ConnectionMeta` this handler serves at `<base>__connection.json`.
-   * Only readable after initialization (`DF0054` otherwise).
-   */
+  /** `ConnectionMeta` served at `<base>__connection.json` (throws `DF0054` before ready). */
   connectionMeta: () => ConnectionMeta
-  /** Tear down: WS transport/side-car, MCP sessions. */
+  /** Tear down WS transport, side-car, and MCP sessions. */
   close: () => Promise<void>
 }
 

@@ -5,95 +5,45 @@ import { serveStaticHandler } from 'devframe/utils/serve-static'
 import { H3 } from 'h3'
 
 export interface CreateDevframeNextHostOptions {
-  /**
-   * Public origin the Next app is reachable at, e.g. `http://localhost:3000`.
-   * Surfaced through {@link DevframeHost.resolveOrigin} for docks that need an
-   * absolute iframe URL.
-   */
+  /** Public origin of the Next app (e.g. `http://localhost:3000`) for {@link DevframeHost.resolveOrigin}. */
   resolveOrigin: () => string
-  /**
-   * Resolve a directory the host owns for persisted devframe state, per
-   * {@link DevframeHost.getStorageDir}.
-   */
+  /** Storage directory resolver per {@link DevframeHost.getStorageDir}. */
   getStorageDir: (scope: DevframeStorageScope) => string
-  /**
-   * Initial connection meta served at every base registered via
-   * {@link DevframeHost.mountConnectionMeta}. Usually unknown until the
-   * side-car RPC/WS server has started, so publish it later with
-   * {@link DevframeNextHost.setConnectionMeta}.
-   */
+  /** Initial connection meta; publish later with {@link DevframeNextHost.setConnectionMeta} once side-car starts. */
   connectionMeta?: ConnectionMeta
 }
 
 export interface DevframeNextHostMcpOptions {
-  /**
-   * Optional identity check layered on the origin gate. Defaults to
-   * origin-only (`false`), trusting same-machine callers. A bearer token
-   * string (matched in constant time) or a `(request) => boolean` callback
-   * hardens the route when a same-machine process is not your trust boundary;
-   * see {@link McpAuthorization}. Back a bearer with an environment variable,
-   * never a literal.
-   */
+  /** Optional identity check layered after the origin gate (default `false`, origin-only). See {@link McpAuthorization}. */
   authorization?: McpAuthorization
-  /** Name reported in the MCP handshake. Default: `'devframe (next)'`. */
+  /** Name reported in the MCP handshake. @default 'devframe (next)' */
   serverName?: string
-  /** Version reported in the MCP handshake. Default: `'0.0.0'`. */
+  /** Version reported in the MCP handshake. @default '0.0.0' */
   serverVersion?: string
-  /** Expose shared-state keys as MCP resources / `devframe:state:read`. Default: `true`. */
+  /** Expose shared-state keys as MCP resources and `devframe:state:read`. @default true */
   exposeSharedState?: boolean | ((key: string) => boolean)
-  /** Usage guidance sent as `instructions` in the MCP handshake. Default: none. */
+  /** Usage guidance sent in the MCP handshake. */
   instructions?: string
-  /** Resource templates served through `resources/templates/list` and `resources/read`. Default: none. */
+  /** Resource templates served via `resources/templates/list` and `resources/read`. */
   resourceTemplates?: McpResourceTemplate[]
-  /** Host subscription; each `notify()` sends `notifications/resources/list_changed`. Default: none. */
+  /** Subscription hook; `notify()` sends `notifications/resources/list_changed`. */
   onResourcesChanged?: McpResourcesChangedHook
-  /** Prompt templates served through `prompts/list` and `prompts/get`. Default: none. */
+  /** Prompt templates served via `prompts/list` and `prompts/get`. */
   prompts?: McpPrompt[]
-  /**
-   * Origin allow-list beyond the loopback default. `false` disables the
-   * origin gate entirely. Note the MCP route rejects `Origin`-less requests
-   * (see `createMcpFetchHandler`). This hardens the request; `authorization`
-   * proves identity.
-   */
+  /** Allowed origins beyond loopback (`false` disables the origin gate; `Origin`-less requests are rejected). */
   allowedOrigins?: readonly string[] | false
 }
 
 export interface DevframeNextHost {
-  /**
-   * The {@link DevframeHost} to hand to `createHubContext` / `createHostContext`.
-   * Its `mountStatic` / `mountConnectionMeta` calls accumulate into the
-   * {@link DevframeNextHost.fetch} handler below.
-   */
+  /** {@link DevframeHost} backed by {@link fetch}. */
   host: DevframeHost
-  /**
-   * A WHATWG-`fetch` handler that serves every mounted SPA (with SPA
-   * fallback, correct content types, and path-traversal guarding, all from
-   * devframe's own `serveStaticHandler`) and answers `<base>/__connection.json`
-   * for each base registered via `mountConnectionMeta`. Delegate a Next App
-   * Router route handler straight to it:
-   *
-   * ```ts
-   * export async function GET(request: Request) {
-   *   return (await ensureHub()).fetch(request)
-   * }
-   * ```
-   */
+  /** WHATWG `fetch` handler serving mounted SPAs and `<base>/__connection.json` for a Next App Router route. */
   fetch: (request: Request) => Promise<Response>
-  /**
-   * Publish the live connection meta once the RPC/WS server is up. Until this
-   * is called (and without an initial `connectionMeta`), meta requests answer
-   * `503` so a racing client retries rather than caching a wrong endpoint.
-   */
+  /** Publish connection meta once the RPC/WS server is ready (answers `503` until set). */
   setConnectionMeta: (meta: ConnectionMeta) => void
   /**
-   * Serve an MCP Streamable-HTTP endpoint at `path` **in-process**, on the
-   * Next app's own origin, through the same catch-all route as the SPAs (the
-   * `/_next/mcp` shape). Built on `createMcpFetchHandler` from
-   * `@devframes/agentic/mcp` (imported lazily through the optional peer, so
-   * neither it nor the MCP SDK enters the app's bundle graph; a missing peer
-   * throws DF0079). Advertise the path in the connection meta
-   * (`mcp: { path }`, same origin, no port) and register the instance via
-   * `registerDevframeInstance` so `devframe connect` can discover it.
+   * Mount an in-process Streamable-HTTP MCP endpoint at `path` via `@devframes/agentic/mcp`
+   * (lazy optional peer; throws `DF0079` if missing).
    */
   mountMcp: (
     ctx: DevframeNodeContext,

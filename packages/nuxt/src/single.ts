@@ -3,46 +3,17 @@ import { devframeViteBridge } from '@devframes/vite/single'
 import { addPlugin, addVitePlugin, createResolver, defineNuxtModule } from '@nuxt/kit'
 
 export interface DevframeNuxtModuleOptions {
-  /**
-   * Base URL, relative to the deployed page, where the devframe
-   * connection meta (`__connection.json`) and dump shards live.
-   * Defaults to `'./'` (the SPA root) so a single build works at any
-   * deployment base (the browser resolves relative fetches against
-   * `document.baseURI`).
-   */
+  /** Base URL (relative to `document.baseURI`) for `__connection.json` and dump shards. @default './' */
   baseURL?: string
-  /**
-   * Disable the opinionated Nuxt app defaults (`app.baseURL: './'`,
-   * `vite.base: './'`). Set to `true` if you need to own these yourself.
-   * Defaults to `false`; devframe sets sensible base-agnostic defaults.
-   */
+  /** Skip setting `app.baseURL: './'` and `vite.base: './'`. @default false */
   skipAppDefaults?: boolean
-  /**
-   * Devframe definition that powers the dev-time RPC bridge. When set
-   * (and Nuxt is in dev mode), the module starts a separate RPC + WS
-   * server alongside `nuxt dev` and registers Vite middleware at
-   * `${baseURL}__connection.json` so the client SPA can discover the
-   * WS endpoint. Without it the module stays client-only.
-   */
+  /** Devframe definition for the dev-time RPC bridge (`nuxt dev`); omit for client-only. */
   devframe?: DevframeDefinition
-  /**
-   * Dev-time middleware mode: whether to start `@devframes/vite`'s
-   * RPC bridge (`devframeViteBridge`) alongside `nuxt dev`.
-   *
-   *  - `true` (default): when `devframe` is set and Nuxt is in dev
-   *    mode, start the RPC bridge with all defaults.
-   *  - `false`: skip the bridge entirely. The module remains
-   *    client-only.
-   *  - object: enable with explicit overrides.
-   */
+  /** Start `devframeViteBridge` alongside `nuxt dev` when `devframe` is set (`true`, `false`, or overrides). @default true */
   devMiddleware?: boolean | {
-    /** Override the bridge port. Default: resolved via `get-port-please`. */
+    /** Bridge port override (default via `get-port-please`). */
     port?: number
-    /**
-     * Override the bridge bind host. Defaults to
-     * `nuxt.options.devServer.host ?? devframe.cli?.host ?? 'localhost'`,
-     * so `nuxt dev --host` propagates automatically.
-     */
+    /** Bridge bind host (default `nuxt.options.devServer.host ?? devframe.cli?.host ?? 'localhost'`). */
     host?: string
     /** Flag bag forwarded to `devframe.setup(ctx, { flags })`. */
     flags?: Record<string, unknown>
@@ -52,35 +23,8 @@ export interface DevframeNuxtModuleOptions {
 export type ModuleOptions = DevframeNuxtModuleOptions
 
 /**
- * Nuxt module that wires a Nuxt-built SPA up as a devframe client, and
- * (optionally) serves the dev-time RPC bridge alongside `nuxt dev`.
- *
- *   - Sets `app.baseURL: './'` + `vite.base: './'` so the production
- *     build is base-agnostic (works at any deployment path without
- *     build-time rewriting).
- *   - Injects a client plugin that calls {@link connectDevframe} once on
- *     page load and exposes the RPC client via `useNuxtApp().$rpc`.
- *   - When `devframe` is provided and Nuxt is in dev mode, registers a
- *     Vite plugin (via `addVitePlugin(devframeViteBridge(devframe, {
- *     ... }))`) that starts the RPC + WS bridge and serves
- *     `${baseURL}__connection.json`.
- *
- * ```ts [nuxt.config.ts]
- * import devframe from './src/devframe' // defineDevframe(...) export
- *
- * export default defineNuxtConfig({
- *   modules: [['@devframes/nuxt/single', { devframe }]],
- * })
- * ```
- *
- * At the call site:
- *
- * ```ts [composables/payload.ts]
- * export async function fetchPayload() {
- *   const { $rpc } = useNuxtApp()
- *   return $rpc.call('my-tool:get-payload')
- * }
- * ```
+ * Nuxt module wiring a Nuxt SPA as a devframe browser client (`useNuxtApp().$rpc`),
+ * with base-agnostic relative paths and an optional `nuxt dev` RPC bridge.
  */
 export default defineNuxtModule<ModuleOptions>({
   meta: {

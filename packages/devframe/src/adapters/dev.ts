@@ -141,12 +141,9 @@ export interface CreateDevServerOptions {
  * hosted elsewhere (e.g. by a parent Vite/Nuxt dev server); see
  * `devframeViteBridge` from `@devframes/vite`.
  *
- * Returns the underlying {@link StartedServer} handle so callers can
- * close it gracefully (SIGINT, hot-reload, test teardown).
- *
- * Use this directly when integrating devframe into an existing CLI
- * framework (commander, yargs, hand-rolled CAC). For the all-in-one
- * `dev` / `build` / `mcp` shell, reach for {@link createCac} instead.
+ * Returns {@link StartedServer} so callers can close it (SIGINT, hot reload,
+ * test teardown). Use directly in custom CLIs; use {@link createCac} for the
+ * built-in `dev`/`build`/`mcp` CLI.
  */
 export async function createDevServer(
   def: DevframeDefinition,

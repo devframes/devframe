@@ -3,7 +3,7 @@ import type { BrandingLogo, ColorSchemeValue, DevframeBranding, ViewerBackground
 import { computed, ref } from 'vue'
 import { isDark } from './color-mode'
 
-/** Branding with defaults resolved: what the UI actually renders. */
+/** Branding with defaults resolved for UI rendering. */
 export interface ResolvedBranding {
   productName: string
   logo?: BrandingLogo

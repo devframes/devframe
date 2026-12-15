@@ -1,48 +1,30 @@
 /**
- * Origin and hostname predicates shared by the RPC transports (the WS upgrade,
- * SSE, and MCP origin gates) and the instance shell's authentication-link
- * origin validation. Kept dependency-free and runtime-agnostic so any consumer
- * can pull in a single check without dragging in a transport's `crossws`
- * import.
+ * Dependency-free origin and hostname predicates shared by WS, SSE, MCP origin
+ * gates, and auth-link origin validation.
  */
 
 /**
- * Whether `hostname` names a loopback host: `localhost` (or any `*.localhost`
- * subdomain), the IPv6 loopback `::1`, or an IPv4 literal inside the
- * `127.0.0.0/8` loopback block.
+ * Whether `hostname` is loopback (`localhost`, `*.localhost`, `::1`, or a
+ * canonical dotted-decimal IPv4 literal in `127.0.0.0/8`).
  *
- * The IPv4 case is matched **structurally**: the whole hostname must be a
- * canonical dotted-decimal IPv4 literal whose first octet is `127`. A bare
- * `startsWith('127.')` prefix check would also accept an attacker-controlled
- * DNS name that merely *begins* with `127.` (`127.attacker.example`,
- * `127.0.0.1.attacker.example`), letting a cross-origin browser page defeat
- * the loopback origin gate that guards the RPC/MCP surface (a DNS-rebinding /
- * cross-site WebSocket-hijacking bypass). Requiring a real IPv4 literal keeps
- * genuine loopback addresses (`127.0.0.1`, `127.5.5.5`) allowed while rejecting
- * those DNS names.
+ * Matches IPv4 structurally rather than `startsWith('127.')` so DNS names like
+ * `127.attacker.example` cannot bypass the loopback origin gate.
  */
 export function isLoopbackHostname(hostname: string): boolean {
-  const h = hostname.replace(/^\[|\]$/g, '') // strip IPv6 brackets
+  const h = hostname.replace(/^\[|\]$/g, '')
   if (h === 'localhost' || h.endsWith('.localhost') || h === '::1')
     return true
   return isLoopbackIPv4(h)
 }
 
 /**
- * Whether `address` is a loopback peer address as reported by a socket
- * (`net.Socket.remoteAddress`): the IPv6 loopback `::1`, an IPv4 literal in
- * `127.0.0.0/8`, or an IPv4-mapped IPv6 form of one (`::ffff:127.0.0.1`).
- *
- * Unlike {@link isLoopbackHostname} this takes a raw address, not a hostname:
- * it never accepts a `localhost`-style name (a socket peer is always a literal
- * address) and understands the IPv4-mapped IPv6 form the OS hands back on a
- * dual-stack listener. Used to prove a same-machine caller from the connected
- * peer, which a client cannot forge, rather than from the `Origin` header,
- * which it can.
+ * Whether a socket peer `address` (`net.Socket.remoteAddress`) is loopback:
+ * `::1`, `127.0.0.0/8`, or IPv4-mapped IPv6 (`::ffff:127.0.0.1`).
+ * Rejects hostnames so callers prove same-machine locality from the socket.
  */
 export function isLoopbackAddress(address: string): boolean {
-  let h = address.trim().replace(/^\[|\]$/g, '') // strip IPv6 brackets
-  const zone = h.indexOf('%') // drop an IPv6 zone id (fe80::1%eth0)
+  let h = address.trim().replace(/^\[|\]$/g, '')
+  const zone = h.indexOf('%') // strip IPv6 zone id (e.g. fe80::1%eth0)
   if (zone !== -1)
     h = h.slice(0, zone)
   if (h === '::1')
@@ -51,7 +33,6 @@ export function isLoopbackAddress(address: string): boolean {
   return isLoopbackIPv4(mapped ? mapped[1] : h)
 }
 
-/** A canonical dotted-decimal IPv4 literal in `127.0.0.0/8`. */
 function isLoopbackIPv4(hostname: string): boolean {
   const octets = hostname.split('.')
   if (octets.length !== 4 || !octets.every(isDecimalOctet))
@@ -59,7 +40,7 @@ function isLoopbackIPv4(hostname: string): boolean {
   return Number(octets[0]) === 127
 }
 
-/** A single canonical IPv4 octet: 1–3 digits, no leading zero, value 0–255. */
+/** Canonical IPv4 octet: 1-3 digits, no leading zero, 0-255. */
 function isDecimalOctet(part: string): boolean {
   if (!/^\d{1,3}$/.test(part) || (part.length > 1 && part[0] === '0'))
     return false

@@ -1,31 +1,9 @@
 /**
- * Live location tracking for an iframe dock.
- *
- * An iframe dock's address bar (and the route persisted from it into
- * `DockSessionStorage.selectedDockRoute`) has to follow wherever the embedded
- * app actually goes. The `load` event only covers whole-document navigations, so
- * an SPA router moving between routes with `history.pushState()` leaves both
- * showing the URL the frame booted with.
- *
- * {@link watchFrameLocation} closes that gap for a same-origin frame, reporting
- * `location.href` on every navigation it can observe:
- *
- * - `popstate` / `hashchange`: back/forward and hash routing;
- * - `history.pushState`/`replaceState`, wrapped in place (and restored on
- *   dispose) because those two fire no event of their own;
- * - the [Navigation API](https://developer.mozilla.org/en-US/docs/Web/API/Navigation_API)'s
- *   `currententrychange` where it exists, which reports post-commit and so also
- *   catches what a wrapper structurally cannot: a router holding a reference to
- *   `pushState` captured before this watch attached;
- * - `load`, which also re-subscribes: a document navigation swaps the frame's
- *   `history`/`navigation` objects, so the previous subscription dies with them.
- *
- * These sources overlap deliberately rather than being chosen between, since a
- * report is deduped against the last href, so the cost of hearing the same
- * navigation twice is nothing, and the cost of missing one is a stale route.
- *
- * A cross-origin frame reports nothing, because its location is unreadable by design,
- * so the caller keeps the last URL it knew.
+ * Live location tracking for a same-origin iframe dock. Combines `popstate` /
+ * `hashchange`, wrapped `history.pushState`/`replaceState`, Navigation API
+ * `currententrychange` (catches pre-captured `pushState` refs), and `load`
+ * (re-subscribes after document navigation). Duplicate hrefs are deduped;
+ * cross-origin frames are unreadable and emit nothing.
  */
 
 /** The minimal `history` surface the watcher wraps. Injectable for tests. */

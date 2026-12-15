@@ -449,45 +449,11 @@ function bucketEntriesByCategory(
 }
 
 /**
- * Group and sort dock entries based on user settings.
- * Filters out hidden entries and categories, then sorts by custom order and
- * default order within each category.
- *
- * Both `when` and its render-only counterpart `visibility` only ever drop an
- * entry out of the grouped result *this call* produces; the entry always
- * remains in the caller's raw `entries` array, so activation, RPC, and the
- * `subTabs` frame-nav adapter (which read `entries` directly rather than a
- * grouped result) are unaffected by either clause.
- *
- * Outer bucketing follows the dual role of `category`: a grouped member whose
- * `groupId` resolves to a registered group takes that **group's** `category` as
- * its outer bucket (its own `category` is the in-group sub-category instead).
- * When `collapseGroups` is set those members are folded away entirely and only
- * the group entry (carrying the group's own `category`) represents them on the
- * bar, so the outer bucket is always the group's category. Orphan members
- * (whose `groupId` references no registered group) fall back to their own
- * `category`.
- *
- * Pinning re-buckets an entry into {@link PINNED_CATEGORY} in place of the
- * category slot it would otherwise occupy: the outer bucket for a top-level
- * entry or group button, or the in-group sub-category for a member (the
- * members-only in-group split has no group entries, so `resolvedGroupCategory`
- * is undefined there and the member's own category slot is the one replaced).
- * A grouped member's outer bucket is re-pinned only with `liftPinnedMembers`:
- * the dock bar sets it, so a pinned member gets its own bar button (opening
- * it opens that member, and its group button lights up as active) as well as
- * leading inside its group. Without it (the settings list, which already
- * shows members under their group) pinning only reorders the member inside
- * its group.
- * Because the pinned bucket is chosen before the category-hide check and is
- * itself never hideable, a pinned entry stays visible even when its original
- * category is hidden.
- *
- * `categoryOrderOverride` reweights the categories produced by *this call*
- * (used by {@link getGroupMembersGrouped} to apply a group's own
- * {@link DevframeViewGroup.categoryOrder} to its in-group sub-category split)
- * and it never touches the shared {@link DEFAULT_CATEGORIES_ORDER} table, so it
- * has no effect on any other call, group, or the outer bar.
+ * Group and sort dock entries by category and user settings, filtering hidden
+ * entries and categories. `when`/`visibility` filter only this returned split.
+ * Grouped members take their group's outer category (orphans keep their own);
+ * pinned entries re-bucket into {@link PINNED_CATEGORY} (lifted to the bar when
+ * `liftPinnedMembers` is set). `categoryOrderOverride` reweights only this call.
  */
 export function docksGroupByCategories(
   entries: DevframeDockEntry[],
@@ -510,7 +476,6 @@ export function docksGroupByCategories(
     .from(map.entries())
     .sort(([a], [b]) => compareCategoryOrder(a, b, categoryOrderOverride))
 
-  // Ordering within a category (including `~pinned`): custom, default, then title.
   for (const [, items] of grouped)
     items.sort((a, b) => compareEntryOrder(a, b, docksCustomOrder))
 
@@ -518,36 +483,26 @@ export function docksGroupByCategories(
 }
 
 export interface SidebarCapacityOptions {
-  /** Measured height of the rail root, in px. */
+  /** Measured height of the rail root in px. */
   availableHeight: number
-  /**
-   * Fixed vertical overhead that is always present regardless of member count:
-   * the root's padding, the pinned group anchor, and the anchor divider.
-   */
+  /** Fixed vertical overhead (padding, pinned group anchor, anchor divider). */
   reservedHeight: number
-  /** Height of one member button, including its inter-item gap. */
+  /** Height of one member button including inter-item gap. */
   itemHeight: number
-  /** Height of one sub-category divider, including its gaps. */
+  /** Height of one sub-category divider including gaps. */
   dividerHeight: number
-  /** Height of the "show more" button, including its gap. */
+  /** Height of the "show more" button including gap. */
   moreButtonHeight: number
-  /** Number of sub-category dividers that could render (sub-categories − 1). */
+  /** Maximum sub-category dividers (`sub-categories - 1`). */
   dividerCount: number
-  /** Total member count across every sub-category. */
+  /** Total member count across all sub-categories. */
   totalItems: number
 }
 
 /**
- * Derive how many group side nav member buttons fit in the measured rail height.
- *
- * Two-pass: first test whether every member fits with no show-more button; if
- * they do, the full count is returned (no button, no overflow). Otherwise the
- * show-more button's height is reserved and the capacity recomputed, so the
- * button only ever costs a slot when it is actually shown.
- *
- * The sub-category divider budget is subtracted up front for every divider that
- * might render, keeping the estimate conservative, so the rail may fold one
- * member early into the popover, but it never clips.
+ * Compute how many group sidebar items fit in `availableHeight`. Reserves
+ * `moreButtonHeight` only when overflow occurs; subtracts all potential
+ * dividers up front so the rail never clips.
  */
 export function deriveSidebarCapacity(options: SidebarCapacityOptions): number {
   const { availableHeight, reservedHeight, itemHeight, dividerHeight, moreButtonHeight, dividerCount, totalItems } = options
@@ -557,12 +512,10 @@ export function deriveSidebarCapacity(options: SidebarCapacityOptions): number {
 
   const budget = availableHeight - reservedHeight - Math.max(0, dividerCount) * dividerHeight
 
-  // Pass 1: does everything fit without a show-more button?
   const fitWithoutButton = Math.floor(budget / itemHeight)
   if (fitWithoutButton >= totalItems)
     return totalItems
 
-  // Pass 2: overflow is unavoidable, so reserve the show-more button's slot.
   const fitWithButton = Math.floor((budget - moreButtonHeight) / itemHeight)
   return Math.max(0, fitWithButton)
 }

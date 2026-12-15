@@ -41,11 +41,9 @@ const PTY_TERM_NAME = 'xterm-256color'
 let zigptyPromise: Promise<typeof import('zigpty') | undefined> | undefined
 
 /**
- * Lazily load the PTY backend. The import is deferred so the native binding
- * only loads once a terminal actually spawns, and stays a runtime import for
- * bundled hosts (Next/Turbopack). Resolves to `undefined` when the module
- * fails to load, letting interactive sessions degrade to a piped child
- * process.
+ * Lazily load `zigpty` on first terminal spawn (runtime import for bundled
+ * hosts like Next/Turbopack). Resolves to `undefined` on failure so sessions
+ * fall back to piped child processes.
  */
 async function loadZigpty(): Promise<typeof import('zigpty') | undefined> {
   zigptyPromise ??= import('zigpty').then(m => m, () => undefined)

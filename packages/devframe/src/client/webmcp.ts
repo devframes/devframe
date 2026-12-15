@@ -159,8 +159,7 @@ export function registerWebMcpTools<LocalFunctions, SetupContext>(
       },
       execute: (args, options) => executeRpcTool(def, clientRpc.context, args, options?.signal),
     }, { signal: controller.signal })
-    // Registration may reject when the frame's permissions policy denies
-    // `tools`; the surface is simply unavailable there.
+    // Ignore rejection when the frame's permissions policy denies `tools`.
     if (result && 'then' in result)
       void result.then(() => {}, () => {})
 

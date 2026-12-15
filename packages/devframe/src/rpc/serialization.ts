@@ -1,48 +1,16 @@
 import { diagnostics } from './diagnostics'
 
 /**
- * Wire format used by the live RPC transports (WebSocket and SSE).
- *
- * - **JSON (default, unprefixed):** payload is plain JSON text. Used when
- *   the dispatched method is declared `jsonSerializable: true`. Encoded
- *   via {@link strictJsonStringify} (rejects non-JSON values), decoded
- *   via `JSON.parse`.
- * - **Structured-clone (`s:` prefix):** payload is `s:` followed by
- *   `structured-clone-es` text. Used when the method is declared
- *   `jsonSerializable: false` (or omitted, the default). Round-trips
- *   `Map`, `Set`, `Date`, `BigInt`, cycles, and class instances.
- *
- * birpc envelopes always start with `{`, so a leading byte that is not
- * `s` is unambiguously JSON. Each direction independently chooses its
- * encoding from local definitions; request and response are not
- * coupled by a mirror rule.
+ * Prefix marking `structured-clone-es` wire payloads (used when `jsonSerializable`
+ * is `false`/omitted). Unprefixed frames are plain JSON (`{...}` birpc envelopes).
  */
 export const STRUCTURED_CLONE_PREFIX = 's:'
 
 /**
- * `JSON.stringify` with strict pre-validation.
- *
- * Throws `DF0020` synchronously when the value contains a type JSON
- * cannot round-trip losslessly: `Map`, `Set`, `Date`, `BigInt`, class
- * instances, or `undefined` inside an array (silently becomes `null`).
- *
- * Validating before calling plain `JSON.stringify(value)` keeps V8 on its
- * fast C++ JSON serializer instead of invoking a JS replacer callback on
- * every property and array element.
- *
- * Native pass-throughs (no extra work needed):
- *   - circular references: `JSON.stringify` raises `TypeError`.
- *   - `BigInt` at top level: caught here for a friendlier error path.
- *
- * Lenient cases (allowed without throwing):
- *   - `undefined` as an object property: legitimate optional field;
- *     JSON.stringify just omits it.
- *   - `undefined` at the root: legitimate "action returned nothing".
- *   - `Symbol` / `Function` values: semantically "drop me" in JSON.
- *
- * `fnName` is used only for the diagnostic message; pass the RPC
- * function name when calling from a wire serializer / dump writer so
- * the error points at the offending function.
+ * `JSON.stringify` with pre-validation throwing `DF0020` for lossy types
+ * (`Map`, `Set`, `Date`, `BigInt`, class instances, `undefined` in arrays).
+ * Pre-validating keeps V8 on its fast C++ serializer instead of a JS replacer.
+ * Object-property `undefined`, root `undefined`, `Symbol`, and `Function` are allowed.
  */
 export function strictJsonStringify(value: unknown, fnName: string = ''): string {
   validateJsonSafe(value, undefined, '', fnName, 0, undefined)

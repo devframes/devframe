@@ -40,12 +40,8 @@ interface PeerInternal<P extends InPageChannelProtocol> {
 
 /**
  * Create the page-script endpoint of an in-page channel.
- *
- * It listens for panel hellos on the host page's window and answers each
- * with a dedicated `MessageChannel` port (same-origin enforced both ways),
- * keeping one live peer per panel: dock iframe, popup, and Document-PiP
- * panels all handshake the same way, and a panel reload is simply a new
- * handshake. No server is involved at any point.
+ * Listens for same-origin panel hellos on the host window and answers each
+ * with a dedicated `MessageChannel` port (dock iframe, popup, or Document PiP).
  */
 export function createPageScriptChannel<P extends InPageChannelProtocol>(
   options: CreatePageScriptChannelOptions<P>,

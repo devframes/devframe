@@ -40,13 +40,7 @@ const LOG_BUFFER_LINES = 200
 /** Interval between readiness probes. */
 const PROBE_INTERVAL = 250
 
-/**
- * Minimal shape of the hub's terminals subsystem (`DevframeHubContext.terminals`).
- * Declared locally and accessed by duck-typing so the plugin keeps no build- or
- * runtime dependency on `@devframes/hub` and behaves identically standalone,
- * where `ctx.terminals` is simply absent. Mirrors the pattern used by the
- * terminals plugin.
- */
+/** Duck-typed slice of `DevframeHubContext.terminals` so this plugin avoids depending on `@devframes/hub`. */
 interface HubTerminalEntry {
   id: string
   title: string

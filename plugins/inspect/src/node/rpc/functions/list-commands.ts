@@ -3,13 +3,8 @@ import { defineRpcFunction } from 'devframe'
 import { projectCommand, resolveHubCommands } from './_hub-commands'
 
 /**
- * Enumerate every command registered on the hub's commands host (id,
- * title, description, icon, category, whether it carries its own handler,
- * and nested children) when this connection is mounted inside a hub
- * (`@devframes/hub`). Returns an empty list on a plain devframe connection,
- * so the inspector's Commands tab degrades gracefully rather than erroring.
- * `snapshot: true` bakes the (possibly empty) list into the static dump so
- * the inspector still lists commands in `build`/`spa` mode.
+ * List hub commands when mounted in a hub, or an empty array on a plain
+ * connection. `snapshot: true` bakes the list into static builds.
  */
 export const listCommands = defineRpcFunction({
   name: 'devframes:plugin:inspect:list-commands',

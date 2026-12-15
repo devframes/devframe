@@ -313,10 +313,8 @@ export function createInteractiveAuth(
     // A persisted bearer minted by the code exchange (returning browser).
     if (verifyAuthToken(token, session, storage))
       return
-    // A session-only remote-UI dock token (see `allocateRemoteToken`). These
-    // never enter the persisted store, so `verifyAuthToken` can't see them;
-    // check them here so a remote dock's iframe actually authenticates, and so
-    // `originLock` binds the token to the dock's recorded origin.
+    // Session-only remote-UI dock tokens bypass persistent storage (`allocateRemoteToken`)
+    // and enforce `originLock` against the dock's recorded origin.
     if (internal.isRemoteTokenTrusted(token, requestOrigin)) {
       session.meta.clientAuthToken = token
       session.meta.isTrusted = true
