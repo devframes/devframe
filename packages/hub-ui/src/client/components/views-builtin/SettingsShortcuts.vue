@@ -2,8 +2,17 @@
 import type { DevframeCommandEntry, DevframeCommandKeybinding } from '@devframes/hub'
 import type { DocksContext } from '@devframes/hub/client'
 import type { ShortcutRow } from '../../state/keybindings'
-import DisplayKbd from '@antfu/design/components/Display/DisplayKbd.vue'
-import { computed, nextTick, ref, watch } from 'vue'
+import { Button } from '@ui-sdk/vue/button'
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
+} from '@ui-sdk/vue/dialog'
+import { Input } from '@ui-sdk/vue/input'
+import { Toggle } from '@ui-sdk/vue/toggle'
+import { computed, ref } from 'vue'
 import { t } from '../../i18n'
 import { filterCommandsByWhen, findCommandDeep, findKeybindingConflict, formatKeybinding, getShortcutRows, isKeybindingOverrideDifferentFromDefault, isMac, KNOWN_BROWSER_SHORTCUTS } from '../../state/keybindings'
 import { resolveSettingsDefaults, useSettings } from '../../state/settings-defaults'
@@ -95,7 +104,6 @@ function resetShortcut(commandId: string) {
   })
 }
 
-// --- Shortcut Editor Popup ---
 const editorOpen = ref(false)
 const editorCommandId = ref<string | null>(null)
 const editorMod = ref(false)
@@ -125,11 +133,6 @@ function openEditor(commandId: string) {
   editorOpen.value = true
 }
 
-function closeEditor() {
-  editorOpen.value = false
-  editorCommandId.value = null
-}
-
 const editorComposedKey = computed(() => {
   const parts: string[] = []
   if (editorMod.value)
@@ -151,18 +154,15 @@ const editorWarnings = computed<string[]>(() => {
   if (!key)
     return warnings
 
-  // Too simple: single key without modifiers
   const hasModifier = editorMod.value || editorCtrl.value || editorAlt.value
   if (!hasModifier && editorKey.value) {
     warnings.push(t('shortcuts.warnSingleKey'))
   }
 
-  // Only Shift + letter is also too simple
   if (!hasModifier && editorShift.value && editorKey.value.length === 1) {
     warnings.push(t('shortcuts.warnShiftLetter'))
   }
 
-  // Browser / OS conflict: show the description
   const browserDescription = KNOWN_BROWSER_SHORTCUTS[key]
   if (browserDescription) {
     warnings.push(t('shortcuts.warnBrowser', {
@@ -192,7 +192,6 @@ function onEditorKeyDown(e: KeyboardEvent) {
   if (['Control', 'Meta', 'Alt', 'Shift'].includes(e.key))
     return
 
-  // Update modifiers from event
   editorMod.value = isMac ? e.metaKey : e.ctrlKey
   if (isMac && e.ctrlKey)
     editorCtrl.value = true
@@ -221,29 +220,12 @@ function saveEditor() {
       delete state.commandShortcuts[editorCommandId.value!]
     })
   }
-  closeEditor()
+  editorOpen.value = false
+  editorCommandId.value = null
 }
 
-// Close editor on Escape
-const editorModal = ref<HTMLElement | null>(null)
-watch(editorOpen, async (v) => {
-  if (!v)
-    return
-  await nextTick()
-  const doc = editorModal.value?.ownerDocument ?? document
-  const win = doc.defaultView ?? window
-  const handler = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      // Only close if not captured by the key input
-      const active = doc.activeElement
-      if (!active || !active.classList.contains('shortcut-key-input')) {
-        closeEditor()
-        win.removeEventListener('keydown', handler)
-      }
-    }
-  }
-  win.addEventListener('keydown', handler)
-})
+const modifierToggleClass = 'px-3 py-1.5 rounded-md text-xs font-mono border border-base op50 hover:op80 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 data-[pressed]:bg-primary/15 data-[pressed]:border-primary/30 data-[pressed]:text-primary data-[pressed]:op100'
+const kbdClass = 'text-micro color-muted leading-none font-mono px-1 border border-base rounded bg-sunken inline-flex h-5 min-w-5 items-center justify-center'
 </script>
 
 <template>
@@ -251,23 +233,22 @@ watch(editorOpen, async (v) => {
     {{ t('shortcuts.intro') }}
   </p>
 
-  <!-- Search -->
   <div class="mb-3">
-    <input
+    <Input
       v-model="shortcutSearch"
-      class="w-full bg-gray/10 rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary/30"
+      type="search"
+      :aria-label="t('shortcuts.search')"
       :placeholder="t('shortcuts.search')"
-    >
+      class="w-full bg-gray/10 rounded-lg px-3 py-2 text-sm color-base outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+    />
   </div>
 
-  <!-- Shortcut list -->
   <div class="border border-base rounded-lg overflow-hidden">
     <div
       v-for="row of filteredShortcutRows"
       :key="row.command.id"
       class="flex items-center gap-3 px-4 py-2.5 hover:bg-gray/5 transition-colors border-b border-base last:border-b-0"
     >
-      <!-- Icon & Title -->
       <DockIcon
         v-if="row.command.icon"
         :icon="row.command.icon"
@@ -288,46 +269,53 @@ watch(editorOpen, async (v) => {
         </div>
       </div>
 
-      <!-- Keybinding display -->
       <div v-if="isExecutable(row.command)" class="flex items-center gap-1.5 shrink-0">
         <template v-if="getEffectiveKeybindings(row.command.id).length > 0">
-          <button
+          <Button
             v-for="(kb, ki) of getEffectiveKeybindings(row.command.id)"
             :key="ki"
-            class="flex items-center gap-0.5 hover:bg-gray/10 rounded px-1 py-0.5 transition-colors"
+            class="flex items-center gap-0.5 hover:bg-gray/10 rounded px-1 py-0.5 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
             :title="t('shortcuts.edit')"
+            :aria-label="`${t('shortcuts.edit')}: ${row.command.title}`"
             @click="openEditor(row.command.id)"
           >
-            <DisplayKbd :keys="kb.key" />
-          </button>
+            <span class="inline-flex gap-0.5 items-center">
+              <kbd
+                v-for="(token, ti) in formatKeybinding(kb.key)"
+                :key="ti"
+                :class="kbdClass"
+              >{{ token }}</kbd>
+            </span>
+          </Button>
         </template>
-        <button
+        <Button
           v-else
-          class="text-xs op30 hover:op60 px-2 py-1 rounded hover:bg-gray/10 transition-colors"
+          class="text-xs op30 hover:op60 px-2 py-1 rounded hover:bg-gray/10 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+          :aria-label="`${t('shortcuts.add')}: ${row.command.title}`"
           @click="openEditor(row.command.id)"
         >
           {{ t('shortcuts.add') }}
-        </button>
+        </Button>
 
-        <!-- Clear shortcut -->
-        <button
+        <Button
           v-if="getEffectiveKeybindings(row.command.id).length > 0"
-          class="w-5 h-5 flex items-center justify-center rounded hover:bg-gray/20 transition-colors op30 hover:op70"
+          class="w-5 h-5 flex items-center justify-center rounded hover:bg-gray/20 transition-colors op30 hover:op70 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
           :title="t('shortcuts.clear')"
+          :aria-label="`${t('shortcuts.clear')}: ${row.command.title}`"
           @click="clearShortcut(row.command.id)"
         >
-          <div class="i-ph-x text-xs" />
-        </button>
+          <span class="i-ph-x text-xs" aria-hidden="true" />
+        </Button>
 
-        <!-- Reset to default (only if overridden) -->
-        <button
+        <Button
           v-if="isOverridden(row.command.id)"
-          class="w-5 h-5 flex items-center justify-center rounded hover:bg-gray/20 transition-colors op30 hover:op70"
+          class="w-5 h-5 flex items-center justify-center rounded hover:bg-gray/20 transition-colors op30 hover:op70 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
           :title="t('shortcuts.resetDefault')"
+          :aria-label="`${t('shortcuts.resetDefault')}: ${row.command.title}`"
           @click="resetShortcut(row.command.id)"
         >
-          <div class="i-ph-arrow-counter-clockwise text-xs" />
-        </button>
+          <span class="i-ph-arrow-counter-clockwise text-xs" aria-hidden="true" />
+        </Button>
       </div>
     </div>
 
@@ -339,94 +327,67 @@ watch(editorOpen, async (v) => {
     </div>
   </div>
 
-  <!-- Shortcut Editor Popup -->
-  <div
-    v-if="editorOpen"
-    ref="editorModal"
-    class="fixed inset-0 z-command-palette flex items-center justify-center"
+  <Dialog
+    v-model:open="editorOpen"
+    modal="trap-focus"
+    @open-change="open => !open && (editorCommandId = null)"
   >
-    <div class="absolute inset-0 bg-black/30" @click="closeEditor" />
-    <div class="relative bg-base border border-base rounded-lg shadow-xl w-96 p-5">
-      <h3 class="text-sm font-medium mb-4">
+    <DialogBackdrop class="fixed inset-0 z-command-palette bg-black/30 backdrop-blur-1 transition-opacity duration-150 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0" />
+    <DialogContent class="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-command-palette bg-base color-base border border-base rounded-lg shadow-xl w-96 max-w-[calc(100vw-2rem)] p-5 outline-none transition-[opacity,transform] duration-150 data-[starting-style]:opacity-0 data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[ending-style]:scale-95">
+      <DialogTitle class="text-sm font-medium mb-4">
         {{ t('shortcuts.editTitle') }}
-      </h3>
+      </DialogTitle>
 
-      <!-- Key capture input -->
       <div class="mb-4">
         <label class="text-xs op50 mb-1.5 block">{{ t('shortcuts.editHint') }}</label>
-        <input
-          class="shortcut-key-input w-full bg-gray/10 border border-base rounded-lg px-3 py-2.5 text-center text-sm font-mono outline-none focus:border-primary/40"
+        <Input
           :value="editorComposedKey ? formatKeybinding(editorComposedKey).join(' + ') : ''"
+          :aria-label="t('shortcuts.editHint')"
           :placeholder="t('shortcuts.pressKeys')"
-          readonly
+          read-only
+          class="shortcut-key-input w-full bg-gray/10 border border-base rounded-lg px-3 py-2.5 text-center text-sm font-mono color-base outline-none focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary-500/40"
           @keydown="onEditorKeyDown"
-        >
+        />
       </div>
 
-      <!-- Modifier toggles -->
       <div class="flex items-center gap-2 mb-4">
-        <button
-          class="px-3 py-1.5 rounded-md text-xs font-mono border transition-colors"
-          :class="editorMod ? 'bg-primary/15 border-primary/30 text-primary' : 'border-base op50 hover:op80'"
-          @click="editorMod = !editorMod"
-        >
+        <Toggle v-model:pressed="editorMod" :class="modifierToggleClass">
           {{ isMac ? '\u2318 Cmd' : 'Ctrl' }}
-        </button>
-        <button
-          v-if="isMac"
-          class="px-3 py-1.5 rounded-md text-xs font-mono border transition-colors"
-          :class="editorCtrl ? 'bg-primary/15 border-primary/30 text-primary' : 'border-base op50 hover:op80'"
-          @click="editorCtrl = !editorCtrl"
-        >
+        </Toggle>
+        <Toggle v-if="isMac" v-model:pressed="editorCtrl" :class="modifierToggleClass">
           ⌃ Ctrl
-        </button>
-        <button
-          class="px-3 py-1.5 rounded-md text-xs font-mono border transition-colors"
-          :class="editorAlt ? 'bg-primary/15 border-primary/30 text-primary' : 'border-base op50 hover:op80'"
-          @click="editorAlt = !editorAlt"
-        >
+        </Toggle>
+        <Toggle v-model:pressed="editorAlt" :class="modifierToggleClass">
           {{ isMac ? '\u2325 Alt' : 'Alt' }}
-        </button>
-        <button
-          class="px-3 py-1.5 rounded-md text-xs font-mono border transition-colors"
-          :class="editorShift ? 'bg-primary/15 border-primary/30 text-primary' : 'border-base op50 hover:op80'"
-          @click="editorShift = !editorShift"
-        >
+        </Toggle>
+        <Toggle v-model:pressed="editorShift" :class="modifierToggleClass">
           {{ isMac ? '\u21E7 Shift' : 'Shift' }}
-        </button>
+        </Toggle>
       </div>
 
-      <!-- Warnings -->
       <div v-if="editorWarnings.length > 0" class="mb-4 flex flex-col gap-1.5">
         <div
           v-for="(warning, wi) of editorWarnings"
           :key="wi"
           class="flex items-center gap-1.5 text-xs text-amber"
         >
-          <div class="i-ph-warning-duotone w-3.5 h-3.5 shrink-0" />
+          <span class="i-ph-warning-duotone w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           {{ warning }}
         </div>
       </div>
 
-      <!-- Actions -->
       <div class="flex items-center justify-end gap-2">
-        <button
-          class="px-3 py-1.5 rounded text-xs op60 hover:op100 hover:bg-gray/10 transition-colors"
-          @click="closeEditor"
-        >
+        <DialogClose class="px-3 py-1.5 rounded text-xs op60 hover:op100 hover:bg-gray/10 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40">
           {{ t('common.cancel') }}
-        </button>
-        <button
-          class="px-3 py-1.5 rounded text-xs transition-colors"
-          :class="editorCanSave
-            ? 'bg-primary/15 text-primary hover:bg-primary/25'
-            : 'op30 cursor-not-allowed'"
+        </DialogClose>
+        <Button
+          class="px-3 py-1.5 rounded text-xs transition-colors bg-primary/15 text-primary hover:bg-primary/25 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 data-[disabled]:op30 data-[disabled]:cursor-not-allowed data-[disabled]:pointer-events-none"
           :disabled="!editorCanSave"
           @click="saveEditor"
         >
           {{ t('common.ok') }}
-        </button>
+        </Button>
       </div>
-    </div>
-  </div>
+    </DialogContent>
+  </Dialog>
 </template>
