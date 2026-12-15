@@ -6,6 +6,7 @@ import type { McpPrompt, McpResourcesChangedHook, McpResourceTemplate } from '..
 import { cleanDoubleSlashes, withLeadingSlash, withoutLeadingSlash, withTrailingSlash } from 'devframe/utils/url'
 import { DEVFRAME_MCP_ROUTE } from '../constants'
 import { importAgenticMcp, isAgenticInstalled, warnAgenticMcpMissingOnce } from '../node/agentic'
+import { relativeDiscoveryPath } from '../node/utils'
 
 const DEFAULT_PORT = 9999
 
@@ -181,5 +182,7 @@ export function resolveMcpConnectionMeta(
         path: withLeadingSlash(route),
         port,
       }
-    : { path: route }
+    : {
+        path: relativeDiscoveryPath(route),
+      }
 }

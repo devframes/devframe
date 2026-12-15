@@ -49,6 +49,19 @@ export function strictJsonStringify(value: unknown, fnName: string = ''): string
   return JSON.stringify(value)
 }
 
+const objectConstructorSource = Function.prototype.toString.call(Object)
+
+function isPlainObjectPrototype(proto: object | null): boolean {
+  if (proto === null || proto === Object.prototype)
+    return true
+
+  // Each realm has its own Object.prototype and native Object constructor.
+  const ctor = Object.getOwnPropertyDescriptor(proto, 'constructor')?.value
+  return typeof ctor === 'function'
+    && ctor.prototype === proto
+    && Function.prototype.toString.call(ctor) === objectConstructorSource
+}
+
 /** Depth after which we switch to cycle-tracking so deep trees stay safe without allocating a Set on the common path. */
 const CYCLE_CHECK_DEPTH = 64
 
@@ -132,7 +145,7 @@ function validateJsonSafe(
 /** Throw `DF0020` when a non-`Object`-constructor object is not JSON-safe. */
 function assertPlainObject(original: object, holder: unknown, key: string | number, fnName: string): void {
   const proto = Object.getPrototypeOf(original)
-  if (proto === null || proto === Object.prototype)
+  if (isPlainObjectPrototype(proto))
     return
   if (original instanceof Map)
     throw nonJsonAt(fnName, 'Map', holder, key)
