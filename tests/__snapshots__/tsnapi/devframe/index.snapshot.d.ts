@@ -590,6 +590,7 @@ export interface RemoteAssetsErrorMessage {
   package: string;
   version: string;
   reason: string;
+  installCommand?: string;
 }
 export interface RemoteAssetsProviderCustom {
   fileUrl: (_: string, _: string, _: string) => string;

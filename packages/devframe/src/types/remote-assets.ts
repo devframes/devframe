@@ -98,6 +98,12 @@ export interface RemoteAssetsErrorMessage {
   version: string
   /** Why the fetch failed, as reported by the provider or the network stack. */
   reason: string
+  /**
+   * The suggested local-install command line, resolved by the devframe
+   * against the package manager of the project it runs in. Absent when the
+   * sender predates this field; viewers then fall back to the npm spelling.
+   */
+  installCommand?: string
 }
 
 /**
