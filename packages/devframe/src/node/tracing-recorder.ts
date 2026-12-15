@@ -12,7 +12,7 @@ import * as diagnosticsChannel from 'node:diagnostics_channel'
 import { nanoid } from 'devframe/utils/nanoid'
 import { diagnostics } from './diagnostics'
 import { detectServerRuntime } from './runtime'
-import { serializeTraceValue } from './tracing-serialize'
+import { serializeTraceContext, serializeTraceValue } from './tracing-serialize'
 
 export const TRACING_RECORD_BUFFER = 500
 
@@ -29,7 +29,10 @@ export type TracingModule = Pick<typeof diagnosticsChannel, 'channel'> & Partial
 interface ChannelEntry {
   info: DevframeTracingChannelInfo
   channel: TracingChannel
+  /** Fixed-capacity ring buffer of recent records (`head` points at the oldest slot). */
   records: DevframeTraceRecord[]
+  recordHead: number
+  recordCount: number
   byContext: WeakMap<object, DevframeTraceRecord>
   subscribers?: Partial<TracingChannelSubscribers<object>>
 }
@@ -43,6 +46,8 @@ export class TracingRecorder implements DevframeTracingRecorder {
   readonly supported: boolean
   private readonly entries = new Map<string, ChannelEntry>()
   private readonly listeners = new Set<(event: DevframeTracingSourceEvent) => void>()
+  private readonly idPrefix = nanoid(8)
+  private nextRecordSeq = 0
   private warnedUnsupported = false
 
   constructor(private readonly module: TracingModule = diagnosticsChannel) {
@@ -107,7 +112,17 @@ export class TracingRecorder implements DevframeTracingRecorder {
   }
 
   records(name: string): DevframeTraceRecord[] {
-    return (this.entries.get(name)?.records ?? []).map(record => ({ ...record }))
+    const entry = this.entries.get(name)
+    if (!entry || entry.recordCount === 0)
+      return []
+    const out: DevframeTraceRecord[] = Array.from({ length: entry.recordCount })
+    const { records, recordHead, recordCount } = entry
+    for (let i = 0; i < recordCount; i++) {
+      out[i] = {
+        ...records[(recordHead + i) % TRACING_RECORD_BUFFER]!,
+      }
+    }
+    return out
   }
 
   clear(name: string): void {
@@ -115,6 +130,8 @@ export class TracingRecorder implements DevframeTracingRecorder {
     if (!entry)
       return
     entry.records = []
+    entry.recordHead = 0
+    entry.recordCount = 0
     entry.byContext = new WeakMap()
     entry.info.count = 0
     this.emit({ type: 'clear', channel: name })
@@ -149,6 +166,8 @@ export class TracingRecorder implements DevframeTracingRecorder {
         },
         channel: channel ?? this.createChannel(name),
         records: [],
+        recordHead: 0,
+        recordCount: 0,
         byContext: new WeakMap(),
       }
       this.entries.set(name, entry)
@@ -178,6 +197,17 @@ export class TracingRecorder implements DevframeTracingRecorder {
     return noopTracingChannel(this.module, name)
   }
 
+  private applyError(record: DevframeTraceRecord, error: unknown): void {
+    record.status = 'error'
+    const serialized = serializeTraceValue(error)
+    record.error = isErrorShape(serialized)
+      ? serialized
+      : {
+          name: 'Error',
+          message: String(error),
+        }
+  }
+
   private onPhase(entry: ChannelEntry, phase: DevframeTracePhase, message: unknown): void {
     const at = Date.now()
     const keyed = typeof message === 'object' && message !== null
@@ -187,36 +217,36 @@ export class TracingRecorder implements DevframeTracingRecorder {
 
     record.events.push({ phase, at })
     record.duration = at - record.startedAt
-    const { result, error, ...rest } = keyed
-      ? (message as { result?: unknown, error?: unknown })
-      : {}
-    record.context = serializeTraceValue(keyed ? rest : message)
-    if (result !== undefined)
-      record.result = serializeTraceValue(result)
-    if (phase === 'error') {
-      record.status = 'error'
-      const serialized = serializeTraceValue(error)
-      record.error = isErrorShape(serialized)
-        ? serialized
-        : {
-            name: 'Error',
-            message: String(error),
-          }
+    if (keyed) {
+      const envelope = message as { result?: unknown, error?: unknown }
+      record.context = serializeTraceContext(message)
+      if (envelope.result !== undefined)
+        record.result = serializeTraceValue(envelope.result)
+      if (phase === 'error')
+        this.applyError(record, envelope.error)
     }
-    else if ((phase === 'end' || phase === 'asyncEnd') && record.status === 'pending') {
+    else {
+      record.context = serializeTraceValue(message)
+      if (phase === 'error')
+        this.applyError(record, undefined)
+    }
+    if (phase !== 'error' && (phase === 'end' || phase === 'asyncEnd') && record.status === 'pending')
       record.status = 'ok'
-    }
 
-    const snapshot = {
-      ...record,
-      events: [...record.events],
+    if (this.listeners.size > 0) {
+      this.emit({
+        type: 'record',
+        record: {
+          ...record,
+          events: record.events.slice(),
+        },
+      })
     }
-    this.emit({ type: 'record', record: snapshot })
   }
 
   private openRecord(entry: ChannelEntry, at: number, context: object | undefined): DevframeTraceRecord {
     const record: DevframeTraceRecord = {
-      id: nanoid(),
+      id: `${this.idPrefix}-${++this.nextRecordSeq}`,
       channel: entry.info.name,
       startedAt: at,
       status: 'pending',
@@ -225,10 +255,15 @@ export class TracingRecorder implements DevframeTracingRecorder {
     }
     if (context)
       entry.byContext.set(context, record)
-    entry.records.push(record)
-    if (entry.records.length > TRACING_RECORD_BUFFER)
-      entry.records.shift()
-    entry.info.count = entry.records.length
+    if (entry.recordCount < TRACING_RECORD_BUFFER) {
+      entry.records[entry.recordCount] = record
+      entry.recordCount += 1
+    }
+    else {
+      entry.records[entry.recordHead] = record
+      entry.recordHead = (entry.recordHead + 1) % TRACING_RECORD_BUFFER
+    }
+    entry.info.count = entry.recordCount
     return record
   }
 }

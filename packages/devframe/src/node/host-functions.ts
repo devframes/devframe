@@ -5,6 +5,7 @@ import { defineRpcFunction } from 'devframe'
 import { DEVFRAME_EVENTS } from 'devframe/constants'
 import { RpcFunctionsCollectorBase } from 'devframe/rpc'
 import { createDebug } from 'obug'
+import { withBroadcastSerializeCache } from '../rpc/wire-codec'
 import { removeClientAgentSession } from './client-agent'
 import { diagnostics } from './diagnostics'
 import { createRpcSharedStateServerHost } from './rpc-shared-state'
@@ -101,19 +102,48 @@ export class RpcFunctionsHostImpl extends RpcFunctionsCollectorBase<DevframeRpcS
     if (!this._rpcGroup)
       return
 
-    debugBroadcast(JSON.stringify(options.method))
+    const clients = this._rpcGroup.clients
+    if (clients.length === 0)
+      return
 
-    await Promise.allSettled(
-      this._rpcGroup.clients.map((client) => {
-        if (options.filter?.(client) === false)
-          return undefined
-        return client.$callRaw({
-          optional: true,
-          event: true,
-          ...options,
-        })
-      }),
-    )
+    if (debugBroadcast.enabled)
+      debugBroadcast(JSON.stringify(options.method))
+
+    const rawOptions = {
+      optional: true,
+      event: true,
+      ...options,
+    }
+    const filter = options.filter
+    let promises: Promise<unknown>[] | undefined
+
+    const dispatch = () => {
+      for (let i = 0, len = clients.length; i < len; i++) {
+        const client = clients[i]!
+        if (filter && filter(client) === false)
+          continue
+        const call = client.$callRaw(rawOptions)
+        if (call) {
+          promises ??= []
+          promises.push(call)
+        }
+      }
+    }
+
+    if (rawOptions.event) {
+      withBroadcastSerializeCache(
+        rawOptions.method as string,
+        rawOptions.args,
+        !!rawOptions.optional,
+        dispatch,
+      )
+    }
+    else {
+      dispatch()
+    }
+
+    if (promises && promises.length > 0)
+      await Promise.allSettled(promises)
   }
 
   getCurrentRpcSession(): DevframeNodeRpcSession | undefined {

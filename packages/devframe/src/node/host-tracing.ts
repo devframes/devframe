@@ -49,14 +49,17 @@ export class DevframeTracingHostImpl implements DevframeTracingHost {
       replayWindow: TRACING_RECORD_BUFFER,
       closedStreamRetention: 0,
     })
+    const initialChannels: Record<string, DevframeTracingChannelInfo> = {}
+    for (const [name, description] of Object.entries(BUILTIN_CHANNELS)) {
+      const entry = this.local.add(name, 'builtin', description)
+      this.owners.set(name, this.local)
+      initialChannels[name] = { ...entry.info, streamId: undefined }
+    }
     this.state = context.rpc.sharedState.get<Record<string, DevframeTracingChannelInfo>>(
       DEVFRAME_EVENTS.sharedState.tracingChannels,
-      { initialValue: {} },
+      { initialValue: initialChannels },
     )
-    for (const [name, description] of Object.entries(BUILTIN_CHANNELS))
-      this.local.add(name, 'builtin', description)
     this.local.subscribe(event => this.onSourceEvent(this.local, event))
-    this.refresh()
     this.registerRpc()
   }
 
@@ -142,8 +145,11 @@ export class DevframeTracingHostImpl implements DevframeTracingHost {
       return
     }
     this.sinks.get(event.record.channel)?.write(event.record)
-    for (const fn of this.listeners.get(event.record.channel) ?? [])
-      fn(event.record)
+    const listeners = this.listeners.get(event.record.channel)
+    if (listeners) {
+      for (const fn of listeners)
+        fn(event.record)
+    }
     this.scheduleCountFlush()
   }
 
