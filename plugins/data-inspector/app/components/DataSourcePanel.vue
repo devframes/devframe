@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import ActionIconButton from '@antfu/design/components/Action/ActionIconButton.vue'
+import { Toggle } from '@ui-sdk/vue/toggle'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/vue/tooltip'
 import { ref } from 'vue'
+import { tooltip } from '../../../../design/design'
 import { connection } from '../composables/rpc'
 import { injectWorkbench } from '../composables/workbench'
 import DataShapePanel from './DataShapePanel.vue'
 import DataSourceSelect from './DataSourceSelect.vue'
 
 const wb = injectWorkbench()
-
 const showDetails = ref(false)
 </script>
 
@@ -22,13 +23,23 @@ const showDetails = ref(false)
         {{ wb.activeSource.value?.description }}
       </div>
       <div class="flex-auto" />
-      <ActionIconButton
-        icon="i-ph:caret-down"
-        class="transition flex-none text-sm"
-        :class="{ 'rotate-180': showDetails }"
-        :title="showDetails ? 'Hide details' : 'Show details'"
-        @click="showDetails = !showDetails"
-      />
+      <Tooltip>
+        <TooltipTrigger>
+          <template #render="{ props: triggerProps }">
+            <Toggle
+              v-bind="triggerProps"
+              v-model:pressed="showDetails"
+              aria-label="Toggle data source shape details"
+              class="btn-icon w-auto! h-auto! p-[0.5em] transition flex-none text-sm data-[pressed]:rotate-180"
+            >
+              <span class="i-ph:caret-down" aria-hidden="true" />
+            </Toggle>
+          </template>
+        </TooltipTrigger>
+        <TooltipContent :class="tooltip()">
+          {{ showDetails ? 'Hide details' : 'Show details' }}
+        </TooltipContent>
+      </Tooltip>
     </div>
 
     <div v-if="connection.connected && !wb.sources.value.length" class="text-xs color-muted">

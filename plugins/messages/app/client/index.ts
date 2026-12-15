@@ -1,21 +1,20 @@
 import type { DevframeRpcClient, DevframeRpcClientOptions } from 'devframe/client'
+import { createAgent, registerTools } from '@ui-sdk/vue/agent'
 import { connectDevframe } from 'devframe/client'
 import { createApp } from 'vue'
+import { acquireDocumentAgentTools } from '../../../../design/agent-tools'
 import App from './App.vue'
 
+import '@ui-sdk/core/layer.css'
 import 'virtual:uno.css'
-import 'vue-afloat/style.css'
 import '@antfu/design/styles.css'
 import './style.css'
 
 export type { DevframeRpcClient }
 export { useMessages } from './state/messages'
 
-/**
- * Connect to the plugin's devframe backend. A thin, typed wrapper around
- * devframe's {@link connectDevframe}; the SPA derives its base from
- * `document.baseURI`, so no options are required in the common case.
- */
+let sharedAgent: ReturnType<typeof createAgent> | undefined
+
 export function connectMessages(options?: DevframeRpcClientOptions): Promise<DevframeRpcClient> {
   return connectDevframe(options)
 }
@@ -30,16 +29,22 @@ export interface MessagesHandle {
   dispose: () => void
 }
 
-/**
- * Mount the messages panel into a DOM container, the embeddable form a
- * hub `custom-render` dock uses. Styles are injected by the bundle; the
- * host page owns the `.dark` class on `<html>`.
- */
 export async function mountMessages(
   container: HTMLElement,
   options: MountMessagesOptions = {},
 ): Promise<MessagesHandle> {
   const rpc = options.rpc ?? await connectMessages()
+
+  sharedAgent ??= createAgent({
+    allow: step => !step.confirm,
+  })
+  const agent = sharedAgent
+  const releaseAgentTools = acquireDocumentAgentTools(
+    () => registerTools(agent, {
+      allow: () => true,
+    }),
+    container.ownerDocument,
+  )
 
   const app = createApp(App, { rpc })
   app.mount(container)
@@ -47,6 +52,7 @@ export async function mountMessages(
   return {
     rpc,
     dispose() {
+      releaseAgentTools()
       app.unmount()
     },
   }

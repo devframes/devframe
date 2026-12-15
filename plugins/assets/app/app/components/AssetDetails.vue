@@ -4,11 +4,29 @@
 import type {} from '@devframes/service-open'
 import type { DevframeRpcClient } from 'devframe/client'
 import type { AssetImageMeta, AssetInfo } from '../connect'
-import ActionButton from '@antfu/design/components/Action/ActionButton.vue'
-import ActionIconButton from '@antfu/design/components/Action/ActionIconButton.vue'
-import FormTextInput from '@antfu/design/components/Form/FormTextInput.vue'
-import OverlayModal from '@antfu/design/components/Overlay/OverlayModal.vue'
+import {
+  AlertDialog,
+  AlertDialogBackdrop,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@ui-sdk/vue/alert-dialog'
+import { Button } from '@ui-sdk/vue/button'
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from '@ui-sdk/vue/dialog'
+import { Field, FieldLabel } from '@ui-sdk/vue/field'
+import { Input } from '@ui-sdk/vue/input'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/vue/tooltip'
 import { computed, ref, watch } from 'vue'
+import { button, iconButton, input, modalBackdrop, modalCard, tooltip } from '../design'
 import { fileNameOf, formatFileSize, formatTimeAgo } from '../utils/format'
 import { highlightAsset } from '../utils/highlight'
 import { buildSnippets } from '../utils/snippets'
@@ -53,8 +71,6 @@ watch(() => props.asset.path, (path) => {
   if (props.asset.type === 'text') {
     void rpc.call('devframes:plugin:assets:read-text', path, 5000).then(async (c) => {
       textContent.value = c
-      // Server-highlighted preview via the shiki wire service; `null` when
-      // it isn't advertised, so the preview keeps its plain `<pre>`.
       const html = c == null
         ? null
         : await highlightAsset(rpc, path, c)
@@ -64,8 +80,6 @@ watch(() => props.asset.path, (path) => {
   }
 }, { immediate: true })
 
-// The open/reveal affordances delegate to the `@devframes/service-open`
-// wire service; hide them until the host advertises it.
 const openServiceAvailable = ref(false)
 watch(() => props.rpc, (rpc) => {
   if (!rpc)
@@ -121,13 +135,14 @@ async function handleDelete(): Promise<void> {
     await props.rpc!.call('devframes:plugin:assets:delete', {
       paths: [props.asset.path],
     })
-    deleteOpen.value = false
     emit('changed')
     emit('close')
   })
 }
 
 async function handleRename(): Promise<void> {
+  if (!newName.value.trim())
+    return
   await runAction(async () => {
     await props.rpc!.call('devframes:plugin:assets:rename', { path: props.asset.path, newName: newName.value })
     renameOpen.value = false
@@ -148,16 +163,15 @@ async function handleRevealInFolder(): Promise<void> {
   await runAction(async () => {
     const open = props.rpc!.services.get('@devframes/service-open')
     if (open && props.asset.fsPath) {
-      // Reveal the containing folder: pass the parent dir to open-in-finder.
       const parent = props.asset.fsPath.replace(/[/\\][^/\\]*$/, '')
       await open.rpc.call('open-in-finder', { path: parent })
     }
   })
 }
 
-function openRenameDialog(): void {
-  newName.value = fileNameOf(props.asset.path).replace(/\.[^./]+$/, '')
-  renameOpen.value = true
+function onRenameOpenChange(open: boolean): void {
+  if (open)
+    newName.value = fileNameOf(props.asset.path).replace(/\.[^./]+$/, '')
 }
 
 function openInBrowser(): void {
@@ -171,7 +185,23 @@ function openInBrowser(): void {
       <h2 class="truncate text-sm font-medium font-mono">
         {{ asset.path }}
       </h2>
-      <ActionIconButton icon="i-ph-x" label="Close" tooltip="Close" @click="emit('close')" />
+      <Tooltip>
+        <TooltipTrigger>
+          <template #render="{ props: triggerProps }">
+            <Button
+              v-bind="triggerProps"
+              aria-label="Close details"
+              :class="iconButton()"
+              @click="emit('close')"
+            >
+              <span class="i-ph-x" aria-hidden="true" />
+            </Button>
+          </template>
+        </TooltipTrigger>
+        <TooltipContent :class="tooltip()">
+          Close
+        </TooltipContent>
+      </Tooltip>
     </div>
 
     <div v-if="supportsPreview" class="flex items-center justify-center">
@@ -193,7 +223,23 @@ function openInBrowser(): void {
           <td class="text-sm">
             <div class="flex items-center gap-1 overflow-hidden">
               <a :href="asset.publicPath" target="_blank" rel="noreferrer" class="flex-1 truncate text-xs color-active font-mono">{{ asset.publicPath }}</a>
-              <ActionIconButton icon="i-ph-arrow-square-out" label="Open in browser" tooltip="Open in browser" class="text-sm" @click="openInBrowser" />
+              <Tooltip>
+                <TooltipTrigger>
+                  <template #render="{ props: triggerProps }">
+                    <Button
+                      v-bind="triggerProps"
+                      aria-label="Open in browser"
+                      :class="iconButton({ size: 'sm' })"
+                      @click="openInBrowser"
+                    >
+                      <span class="i-ph-arrow-square-out" aria-hidden="true" />
+                    </Button>
+                  </template>
+                </TooltipTrigger>
+                <TooltipContent :class="tooltip()">
+                  Open in browser
+                </TooltipContent>
+              </Tooltip>
             </div>
           </td>
         </tr>
@@ -209,7 +255,7 @@ function openInBrowser(): void {
           <td class="w-28 whitespace-nowrap pr-4 text-right text-xs op-fade">
             Image Size
           </td>
-          <td class="text-sm">
+          <td class="text-sm font-mono tabular-nums">
             {{ imageMeta.width }} x {{ imageMeta.height }}
           </td>
         </tr>
@@ -217,7 +263,7 @@ function openInBrowser(): void {
           <td class="w-28 whitespace-nowrap pr-4 text-right text-xs op-fade">
             Aspect Ratio
           </td>
-          <td class="text-sm">
+          <td class="text-sm font-mono tabular-nums">
             {{ aspectRatio }}
           </td>
         </tr>
@@ -225,7 +271,7 @@ function openInBrowser(): void {
           <td class="w-28 whitespace-nowrap pr-4 text-right text-xs op-fade">
             File Size
           </td>
-          <td class="text-sm">
+          <td class="text-sm font-mono tabular-nums">
             {{ formatFileSize(asset.size) }}
           </td>
         </tr>
@@ -242,21 +288,94 @@ function openInBrowser(): void {
     </table>
 
     <div class="flex flex-wrap gap-2">
-      <ActionButton variant="primary" icon="i-ph-download-simple-duotone" @click="openInBrowser">
-        Download
-      </ActionButton>
-      <ActionButton v-if="openServiceAvailable && asset.fsPath" icon="i-ph-code-duotone" :disabled="busy" @click="handleOpenInEditor">
-        Open in Editor
-      </ActionButton>
-      <ActionButton v-if="openServiceAvailable && asset.fsPath" icon="i-ph-folder-open-duotone" :disabled="busy" @click="handleRevealInFolder">
-        Reveal in Folder
-      </ActionButton>
-      <ActionButton v-if="canWrite" icon="i-ph-text-aa-duotone" @click="openRenameDialog">
-        Rename
-      </ActionButton>
-      <ActionButton v-if="canWrite" class="text-error border-error/30!" icon="i-ph-trash-duotone" @click="deleteOpen = true">
-        Delete
-      </ActionButton>
+      <Button :class="button({ variant: 'primary' })" @click="openInBrowser">
+        <span class="i-ph-download-simple-duotone" aria-hidden="true" />
+        <span>Download</span>
+      </Button>
+      <Button
+        v-if="openServiceAvailable && asset.fsPath"
+        :class="button({ variant: 'secondary' })"
+        :disabled="busy"
+        @click="handleOpenInEditor"
+      >
+        <span class="i-ph-code-duotone" aria-hidden="true" />
+        <span>Open in Editor</span>
+      </Button>
+      <Button
+        v-if="openServiceAvailable && asset.fsPath"
+        :class="button({ variant: 'secondary' })"
+        :disabled="busy"
+        @click="handleRevealInFolder"
+      >
+        <span class="i-ph-folder-open-duotone" aria-hidden="true" />
+        <span>Reveal in Folder</span>
+      </Button>
+
+      <Dialog v-if="canWrite" v-model:open="renameOpen" @open-change="onRenameOpenChange">
+        <DialogTrigger :class="button({ variant: 'secondary' })">
+          <span class="i-ph-text-aa-duotone" aria-hidden="true" />
+          <span>Rename</span>
+        </DialogTrigger>
+        <DialogBackdrop :class="modalBackdrop()" />
+        <DialogContent :class="modalCard('fixed inset-0 m-auto h-fit')">
+          <DialogTitle class="text-base font-semibold">
+            Rename asset
+          </DialogTitle>
+          <Field>
+            <FieldLabel class="sr-only">
+              New asset name
+            </FieldLabel>
+            <Input
+              v-model="newName"
+              placeholder="New name"
+              :class="input()"
+              @keydown.enter="handleRename"
+            />
+          </Field>
+          <div class="flex justify-end gap-2">
+            <DialogClose :class="button({ variant: 'secondary' })">
+              Cancel
+            </DialogClose>
+            <Button
+              :class="button({ variant: 'primary' })"
+              :disabled="busy || !newName.trim()"
+              @click="handleRename"
+            >
+              Save name
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog v-if="canWrite" v-model:open="deleteOpen">
+        <AlertDialogTrigger :class="button({ variant: 'destructive' })">
+          <span class="i-ph-trash-duotone" aria-hidden="true" />
+          <span>Delete asset</span>
+        </AlertDialogTrigger>
+        <AlertDialogBackdrop :class="modalBackdrop()" />
+        <AlertDialogContent :class="modalCard('fixed inset-0 m-auto h-fit')">
+          <AlertDialogTitle class="text-base font-semibold">
+            Delete asset
+          </AlertDialogTitle>
+          <AlertDialogDescription class="text-sm color-muted">
+            Are you sure you want to delete <strong class="font-mono color-base">{{ fileNameOf(asset.path) }}</strong>?
+          </AlertDialogDescription>
+          <div class="flex justify-end gap-2">
+            <AlertDialogClose :class="button({ variant: 'secondary' })">
+              Cancel
+            </AlertDialogClose>
+            <AlertDialogClose
+              value="confirm"
+              :data-agent-confirm="`Permanently deletes ${asset.path} from the assets directory`"
+              :class="button({ variant: 'destructive' })"
+              :disabled="busy"
+              @action="handleDelete"
+            >
+              Delete permanently
+            </AlertDialogClose>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
 
     <div v-if="errorNotice" class="text-xs text-error">
@@ -267,30 +386,4 @@ function openInBrowser(): void {
 
     <CodeSnippets v-if="snippets.length" :snippets="snippets" />
   </div>
-
-  <OverlayModal v-model:open="deleteOpen" title="Delete asset">
-    <p>
-      Are you sure you want to delete <strong class="font-mono">{{ fileNameOf(asset.path) }}</strong>?
-    </p>
-    <template #footer>
-      <ActionButton @click="deleteOpen = false">
-        Cancel
-      </ActionButton>
-      <ActionButton class="text-error border-error/30!" :disabled="busy" @click="handleDelete">
-        Delete
-      </ActionButton>
-    </template>
-  </OverlayModal>
-
-  <OverlayModal v-model:open="renameOpen" title="Rename asset">
-    <FormTextInput v-model="newName" placeholder="New name" @keydown.enter="handleRename" />
-    <template #footer>
-      <ActionButton @click="renameOpen = false">
-        Cancel
-      </ActionButton>
-      <ActionButton variant="primary" :disabled="busy || !newName.trim()" @click="handleRename">
-        Rename
-      </ActionButton>
-    </template>
-  </OverlayModal>
 </template>

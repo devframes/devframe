@@ -7,12 +7,14 @@
   import { TERMINAL_STREAM_CHANNEL } from '@devframes/plugin-terminals/constants'
   import '@xterm/xterm/css/xterm.css'
 
-  let { rpc, info, active, isDark } = $props<{
+  interface Props {
     rpc: DevframeRpcClient
     info: TerminalSessionInfo
     active: boolean
     isDark: boolean
-  }>()
+  }
+
+  const { rpc, info, active, isDark }: Props = $props()
 
   const DARK_THEME: ITheme = {
     background: '#111111',

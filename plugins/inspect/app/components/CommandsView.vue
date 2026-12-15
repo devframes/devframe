@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { DevframeInspectCommandInfo, InvokeResult } from '../connect'
+import { Input, InputClear, InputGroup } from '@ui-sdk/vue/input'
+import { Toolbar, ToolbarInput } from '@ui-sdk/vue/toolbar'
 import { computed, reactive, ref } from 'vue'
 import CommandRow from './CommandRow.vue'
 
@@ -58,16 +60,30 @@ function execute(cmd: DevframeInspectCommandInfo): void {
 
 <template>
   <div class="pane">
-    <div class="toolbar">
-      <label class="search">
-        <div class="i-ph-magnifying-glass-duotone" />
-        <input v-model="search" placeholder="Filter commands by id, title, category…" spellcheck="false">
-      </label>
+    <Toolbar aria-label="Commands filter" class="toolbar">
+      <InputGroup class="search">
+        <span class="i-ph-magnifying-glass-duotone op-fade shrink-0" aria-hidden="true" />
+        <ToolbarInput>
+          <template #render="{ props: inputProps }">
+            <Input
+              v-bind="inputProps"
+              v-model="search"
+              type="search"
+              aria-label="Filter commands"
+              placeholder="Filter commands by id, title, category…"
+              spellcheck="false"
+            />
+          </template>
+        </ToolbarInput>
+        <InputClear aria-label="Clear command filter" class="shrink-0 cursor-pointer rounded p-0.5 op-fade hover:bg-active hover:op100">
+          <span class="i-ph-x block text-xs" aria-hidden="true" />
+        </InputClear>
+      </InputGroup>
       <span class="muted">{{ (commands ?? []).length }} commands</span>
       <span v-for="(count, category) in categoryStats" :key="category" class="muted">
         <span class="badge flag">{{ category }}</span> {{ count }}
       </span>
-    </div>
+    </Toolbar>
 
     <div v-if="!commands" class="center">
       Loading commands…
