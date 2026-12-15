@@ -24,14 +24,28 @@ export function createRpcSharedStateClientHost(rpc: DevframeRpcClient): RpcShare
     return serverState
   }
 
+  // A listener can make a local edit while it handles a broadcast. Skip only
+  // the incoming change so that edit still reaches the node side.
+  let incoming: { state: SharedState<any>, syncId: string } | undefined
+  function applyBroadcast(key: string, syncId: string, apply: (state: SharedState<any>) => void) {
+    const state = sharedState.get(key)
+    if (!state || state.syncIds.has(syncId))
+      return
+    const previous = incoming
+    incoming = { state, syncId }
+    try {
+      apply(state)
+    }
+    finally {
+      incoming = previous
+    }
+  }
+
   rpc.client.register({
     name: DEVFRAME_EVENTS.broadcast.clientStateUpdated,
     type: 'event',
     handler: (key: string, fullState: any, syncId: string) => {
-      const state = sharedState.get(key)
-      if (!state || state.syncIds.has(syncId))
-        return
-      state.mutate(() => mergeWithInitialValue(key, fullState), syncId)
+      applyBroadcast(key, syncId, state => state.mutate(() => mergeWithInitialValue(key, fullState), syncId))
     },
   })
 
@@ -39,17 +53,14 @@ export function createRpcSharedStateClientHost(rpc: DevframeRpcClient): RpcShare
     name: DEVFRAME_EVENTS.broadcast.clientStatePatch,
     type: 'event',
     handler: (key: string, patches: SharedStatePatch[], syncId: string) => {
-      const state = sharedState.get(key)
-      if (!state || state.syncIds.has(syncId))
-        return
-      state.patch(patches, syncId)
+      applyBroadcast(key, syncId, state => state.patch(patches, syncId))
     },
   })
 
   function registerSharedState<T extends object>(key: string, state: SharedState<T>, initialSyncId?: string) {
     const offs: (() => void)[] = []
     offs.push(state.on('updated', (fullState, patches, syncId) => {
-      if (isStaticBackend || syncId === initialSyncId)
+      if (isStaticBackend || syncId === initialSyncId || (incoming?.state === state && incoming.syncId === syncId))
         return
       if (patches) {
         rpc.callEvent('devframe:rpc:server-state:patch', key, patches, syncId)

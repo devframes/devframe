@@ -1,7 +1,9 @@
 import type { DevframeJsonRenderSpec, JsonRenderIndex, JsonRenderIndexEntry } from '@devframes/json-render'
 import type { ActionBridgeRpc } from '../action-bridge'
+import FeedbackSpinner from '@antfu/design/components/Feedback/FeedbackSpinner.vue'
 import { JSON_RENDER_INDEX_KEY } from '@devframes/json-render'
 import { connectDevframe } from 'devframe/client'
+import { DEVFRAME_EVENTS } from 'devframe/constants'
 import { computed, createApp, defineComponent, h, ref, shallowReactive, shallowRef, watch } from 'vue'
 import { JsonRenderView } from '../renderer'
 // The Tailwind preflight, imported first so `virtual:uno.css` utilities win
@@ -20,7 +22,7 @@ function applyScheme(dark: boolean): void {
 applyScheme(mq.matches)
 mq.addEventListener('change', e => applyScheme(e.matches))
 
-const surface = 'flex min-h-screen items-center justify-center color-faint text-sm'
+const surface = 'flex min-h-screen items-center justify-center gap-2 color-muted text-sm'
 
 async function main(): Promise<void> {
   const root = document.getElementById('app')
@@ -36,24 +38,15 @@ async function main(): Promise<void> {
   // Discover every live view from the single view-index shared state, then
   // subscribe to each view's own state. The author never wires a view id into
   // the client; publishing a view is enough for it to appear here.
-  const indexState = await rpc.sharedState.get<JsonRenderIndex>(JSON_RENDER_INDEX_KEY, { initialValue: {} })
-  // Seed the current server value before mounting so an empty tree isn't
-  // mistaken for "no views" during the first round-trip.
-  if (interactive) {
-    try {
-      const value = await rpc.call('devframe:rpc:server-state:get', JSON_RENDER_INDEX_KEY)
-      if (value && typeof value === 'object')
-        indexState.mutate(() => value as JsonRenderIndex)
-    }
-    catch {
-      // Non-fatal: fall back to live 'updated' events below.
-    }
-  }
+  const indexRef = shallowRef<JsonRenderIndex>({})
+  const indexStatus = ref<'pending' | 'resolved' | 'rejected'>('pending')
 
-  const indexRef = shallowRef<JsonRenderIndex>(indexState.value() as JsonRenderIndex)
-  indexState.on('updated', () => {
-    indexRef.value = indexState.value() as JsonRenderIndex
-  })
+  function showIndex(value: JsonRenderIndex | undefined) {
+    indexRef.value = value && typeof value === 'object'
+      ? value
+      : {}
+    indexStatus.value = 'resolved'
+  }
 
   const App = defineComponent({
     name: 'JsonRenderSpa',
@@ -105,6 +98,15 @@ async function main(): Promise<void> {
       }
 
       return () => {
+        if (indexStatus.value === 'rejected')
+          return h('div', { class: surface, role: 'alert' }, 'Could not load JSON-render views.')
+        if (indexStatus.value === 'pending') {
+          return h('div', { class: surface }, [
+            h(FeedbackSpinner),
+            'Loading…',
+          ])
+        }
+
         const list = entries.value
         if (!list.length)
           return h('div', { class: surface }, 'No JSON-render views registered.')
@@ -145,6 +147,30 @@ async function main(): Promise<void> {
   })
 
   createApp(App).mount(root)
+
+  async function loadIndex(): Promise<void> {
+    try {
+      const indexState = await rpc.sharedState.get<JsonRenderIndex>(JSON_RENDER_INDEX_KEY)
+      showIndex(indexState.value() as JsonRenderIndex | undefined)
+      indexState.on('updated', value => showIndex(value as JsonRenderIndex | undefined))
+    }
+    catch (error) {
+      console.error(error)
+      indexStatus.value = 'rejected'
+    }
+  }
+
+  if (rpc.isTrusted) {
+    await loadIndex()
+  }
+  else {
+    const stopTrust = rpc.events.on(DEVFRAME_EVENTS.client.isTrustedUpdated, (isTrusted) => {
+      if (!isTrusted)
+        return
+      stopTrust()
+      void loadIndex()
+    })
+  }
 }
 
 main().catch((error) => {
