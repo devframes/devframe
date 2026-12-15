@@ -618,6 +618,8 @@ describe('dock route persistence', () => {
     trust()
     sharedStates.get(HUB_EVENTS.sharedState.docks)!.push([
       files,
+      { ...files, id: 'nested', url: './panel/' },
+      { ...files, id: 'sibling', url: '../other/' },
       { ...files, id: 'report', url: 'reports/panel' },
     ])
     sharedStates.get(HUB_EVENTS.sharedState.dockRenderers)!.push({})
@@ -625,9 +627,24 @@ describe('dock route persistence', () => {
 
     expect(context.docks.selected).toMatchObject({ url: 'https://hub.example/files/' })
     expect(context.panel.consumeBootRoute?.(files.id)).toBe(route)
+    expect(context.docks.entries.find(entry => entry.id === 'nested')).toMatchObject({ url: 'https://hub.example/tools/panel/' })
+    expect(context.docks.entries.find(entry => entry.id === 'sibling')).toMatchObject({ url: 'https://hub.example/other/' })
     expect(context.docks.entries.find(entry => entry.id === 'report')).toMatchObject({ url: 'reports/panel' })
     context.docks.register({ ...files, url: '/local/' }, true)
     expect(context.docks.selected).toMatchObject({ url: '/local/' })
+  })
+
+  it('keeps relative iframe urls when embedded on the same origin or without a page location', async () => {
+    const { rpc, sharedStates, trust } = createStubRpc()
+    rpc.connection.metaBaseUrl = '/tools/__connection.json'
+    vi.unstubAllGlobals()
+    const context = await createDocksContext('embedded', rpc)
+    trust()
+    sharedStates.get(HUB_EVENTS.sharedState.docks)!.push(iframeEntries)
+    sharedStates.get(HUB_EVENTS.sharedState.dockRenderers)!.push({})
+    await flushRestore()
+
+    expect(context.docks.entries.find(entry => entry.id === 'vite')).toMatchObject({ url: '/__devtools-vite/' })
   })
 
   it('clears the old route before publishing a different dock selection', async () => {

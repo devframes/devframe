@@ -56,8 +56,13 @@ export async function createDocksContext(
   // merge semantics of `@devframes/hub`'s own client host.
   const clientDocks = reactive(new Map<string, DevframeDockEntry>())
   const connection = rpc.connection
-  const isCrossOriginEmbed = clientType === 'embedded' && connection?.metaBaseUrl
-    && new URL(connection.metaBaseUrl, globalThis.location?.href).origin !== globalThis.location?.origin
+  let isCrossOriginEmbed = false
+  if (clientType === 'embedded' && connection?.metaBaseUrl && globalThis.location?.origin) {
+    try {
+      isCrossOriginEmbed = new URL(connection.metaBaseUrl, globalThis.location.href).origin !== globalThis.location.origin
+    }
+    catch {}
+  }
   const entries = computed<DevframeDockEntry[]>(() => {
     const server = dockEntries.value
     let base: DevframeDockEntry[]
@@ -88,7 +93,7 @@ export async function createDocksContext(
         isCrossOriginEmbed
         && dock.type === 'iframe'
         && !clientDocks.has(dock.id)
-        && /^\.{0,2}\//.test(dock.url)
+        && /^\.{0,2}\//.test(dock.url.trim())
       ) {
         dock.url = resolveDockUrl(dock.url, connection)
       }
