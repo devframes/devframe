@@ -30,6 +30,30 @@ async function center(locator: Locator): Promise<{ x: number, y: number }> {
   return { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 }
 }
 
+test('leaves Enter to the input method while composing in the palette', async ({ page }) => {
+  await page.goto(`${origin}?trusted`)
+  await expect(page.locator('#devframes-dock')).toBeVisible()
+  await page.keyboard.press('ControlOrMeta+k')
+  const input = page.getByPlaceholder('Type a command...')
+  await input.fill('Open Settings')
+  await expect(page.getByRole('button', { name: 'Open Settings', exact: true })).toBeVisible()
+
+  const allowedDefault = await input.evaluate(el => el.dispatchEvent(new KeyboardEvent('keydown', {
+    key: 'Enter',
+    isComposing: true,
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+  })))
+  expect(allowedDefault).toBe(true)
+  await expect(input).toBeFocused()
+  await expect(page.locator('body')).toHaveAttribute('data-open', 'false')
+
+  await input.press('Enter')
+  await expect(page.locator('body')).toHaveAttribute('data-selected', '~settings')
+  await expect(input).toBeHidden()
+})
+
 for (const trusted of [false, true]) {
   test.describe(trusted ? 'trusted floating dock' : 'unauthorized floating dock', () => {
     const name = trusted ? 'Settings' : 'Unauthorized'
@@ -63,6 +87,31 @@ for (const trusted of [false, true]) {
         await page.mouse.click(point.x, point.y)
         await expect(page.locator('body')).toHaveAttribute('data-open', 'true')
         await expect(page.locator('body')).toHaveAttribute('data-selected', trusted ? '~settings' : '~client-auth-notice')
+      })
+    }
+
+    // Only the untrusted dock mounts the OTP view.
+    if (!trusted) {
+      test('a rejected code clears the boxes and refocuses the first digit', async ({ page }) => {
+        const dock = page.locator('#devframes-dock')
+        await dock.hover()
+        const button = dock.getByRole('button', { name, exact: true })
+        // Wait for expansion so the click lands beneath the centered logo.
+        await expect(button).toBeInViewport()
+        const logo = dock.locator(':scope > div').first()
+        await expect(logo).toHaveCSS('opacity', '0')
+        const point = await center(button)
+        await page.mouse.click(point.x, point.y)
+        await expect(page.locator('body')).toHaveAttribute('data-selected', '~client-auth-notice')
+
+        const digit = (index: number) => page.getByRole('textbox', { name: `Digit ${index} of 6`, exact: true })
+        await digit(1).click()
+        await expect(digit(1)).toBeFocused()
+        await page.keyboard.type('000000')
+        await expect(page.getByText('That code didn\'t match.')).toBeVisible()
+        for (let i = 1; i <= 6; i++)
+          await expect(digit(i)).toHaveValue('')
+        await expect(digit(1)).toBeFocused()
       })
     }
 

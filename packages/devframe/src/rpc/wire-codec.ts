@@ -14,6 +14,39 @@ export interface RpcWireCodec {
 
 const EMPTY_WIRE_DEFS: ReadonlyMap<string, Pick<RpcFunctionDefinitionAny, 'jsonSerializable'>> = new Map()
 
+interface BroadcastSerializeCache {
+  method: string
+  args: unknown
+  optional: boolean
+  json?: string
+  sc?: string
+}
+
+let activeBroadcastCache: BroadcastSerializeCache | undefined
+
+/**
+ * Scope a single-slot serialization cache across a synchronous broadcast
+ * fanout so N connected peers share one serialized wire frame per encoding
+ * mode instead of re-encoding the same payload N times.
+ *
+ * @internal
+ */
+export function withBroadcastSerializeCache<T>(
+  method: string,
+  args: unknown,
+  optional: boolean,
+  fn: () => T,
+): T {
+  const previous = activeBroadcastCache
+  activeBroadcastCache = { method, args, optional }
+  try {
+    return fn()
+  }
+  finally {
+    activeBroadcastCache = previous
+  }
+}
+
 /**
  * Build the per-connection wire codec every live transport (WS server, WS
  * client, SSE server, SSE client) shares: per-method dispatch between strict
@@ -48,6 +81,18 @@ export function createRpcWireCodec(
       // Detect via `'e' in msg` so `throw undefined` still routes through SC.
       const isErrorResponse = msg.t === 's' && 'e' in msg
       const useJson = !isErrorResponse && !!method && definitions.get(method)?.jsonSerializable === true
+      if (
+        activeBroadcastCache
+        && msg.t === 'q'
+        && msg.i === undefined
+        && msg.m === activeBroadcastCache.method
+        && msg.a === activeBroadcastCache.args
+        && !!msg.o === activeBroadcastCache.optional
+      ) {
+        if (useJson)
+          return activeBroadcastCache.json ??= strictJsonStringify(msg, method ?? '')
+        return activeBroadcastCache.sc ??= `${STRUCTURED_CLONE_PREFIX}${structuredCloneStringify(msg)}`
+      }
       if (useJson)
         return strictJsonStringify(msg, method ?? '')
       return `${STRUCTURED_CLONE_PREFIX}${structuredCloneStringify(msg)}`

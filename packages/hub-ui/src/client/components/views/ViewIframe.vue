@@ -126,6 +126,9 @@ function onWindowMessage(event: MessageEvent) {
     package: String(data.package ?? ''),
     version: String(data.version ?? ''),
     reason: String(data.reason ?? ''),
+    ...typeof data.installCommand === 'string'
+      ? { installCommand: data.installCommand }
+      : {},
   }
 }
 

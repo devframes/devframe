@@ -3,6 +3,7 @@ import type { DevframeAuthHandler } from 'devframe/node/auth'
 import type { AuthBannerFunction } from 'devframe/recipes/interactive-auth'
 import type { WsOriginRegistry } from 'devframe/rpc/transports/ws-server'
 import type { ConnectionMeta, DevframeDefinition, DevframeServiceInput, DevframeSseOptions, DevframeStorageScope, DevframeTracingOptions, DevframeWsOptions, McpRouteOptions, McpSetting } from 'devframe/types'
+import type { H3 } from 'h3'
 import type { Buffer } from 'node:buffer'
 import type { IncomingMessage, Server as NodeHttpServer, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
@@ -13,10 +14,7 @@ import { readFile } from 'node:fs/promises'
 import process from 'node:process'
 import { DEVFRAME_CONNECTION_META_FILENAME, DEVFRAME_DOCK_IMPORTS_FILENAME, DEVFRAME_MCP_ROUTE } from 'devframe/constants'
 import { createH3DevframeHost, createInstanceShell, importAgenticMcp, loadAutoMcpAdapter, resolveInstanceRegister, resolveMcpConfig } from 'devframe/internal'
-import { createInteractiveAuth } from 'devframe/recipes/interactive-auth'
-import { mountStaticHandler } from 'devframe/utils/serve-static'
 import { joinURL, withoutLeadingSlash } from 'devframe/utils/url'
-import { H3 } from 'h3'
 import { resolve } from 'pathe'
 import { DEVFRAMES_HUB_BASE, DOCK_RENDERERS_STATE_KEY, normalizeHubBase } from '../constants'
 import { mountDevframes, renderClientImportsModule, resolveDevframesInput, resolveRendererRegistrations } from './assemble'
@@ -351,6 +349,7 @@ async function resolveHubContext(
   app: H3,
   cwd: string,
   api: InstanceShellApi,
+  mountStaticHandler: typeof import('devframe/utils/serve-static').mountStaticHandler,
 ): Promise<DevframeHubContext> {
   if (options.context && options.devframes?.length)
     throw diagnostics.DF8002()
@@ -362,7 +361,10 @@ async function resolveHubContext(
     appName: 'devframes',
     workspaceRoot: cwd,
     mount: (mountBase, dir) => {
-      mountStaticHandler(app, mountBase, dir)
+      // `cwd` is the project the hub serves, which may differ from the
+      // process directory; the remote-assets install hint must name that
+      // project's package manager.
+      mountStaticHandler(app, mountBase, dir, { cwd })
     },
   })
   const host = {
@@ -410,13 +412,14 @@ async function resolveHubContext(
 export function initHub(options: InitHubOptions): HubInstance {
   const base = normalizeHubBase(options.base)
   const baseNoSlash = base.slice(0, -1)
-  const app = new H3()
   const cwd = options.cwd ?? process.cwd()
   const rendererRegistrations = resolveRendererRegistrations(options.renderers ?? [])
+  const useCustomBannerAuth = options.auth !== false && typeof options.auth !== 'object' && !!options.ui?.authBanner
+  let createAuthFn: typeof import('devframe/recipes/interactive-auth').createInteractiveAuth | undefined
+  let mountStatic: typeof import('devframe/utils/serve-static').mountStaticHandler | undefined
 
   const shell = createInstanceShell<DevframeHubContext>({
     base,
-    app,
     host: options.host,
     origin: options.origin,
     /**
@@ -426,9 +429,9 @@ export function initHub(options: InitHubOptions): HubInstance {
      * `authBanner` (e.g. `createUi()`'s branded box) without the caller
      * wiring `auth` themselves.
      */
-    auth: options.auth === false || typeof options.auth === 'object'
-      ? options.auth
-      : (ctx: DevframeHubContext) => createInteractiveAuth(ctx, { banner: options.ui?.authBanner }),
+    auth: useCustomBannerAuth
+      ? (ctx: DevframeHubContext) => createAuthFn!(ctx, { banner: options.ui?.authBanner })
+      : options.auth,
     server: options.server,
     ws: options.ws,
     sse: options.sse,
@@ -460,7 +463,17 @@ export function initHub(options: InitHubOptions): HubInstance {
     },
 
     async init(api) {
-      const ctx = await resolveHubContext(options, app, cwd, api)
+      const app = api.app
+      const [{ mountStaticHandler }, authMod] = await Promise.all([
+        import('devframe/utils/serve-static'),
+        useCustomBannerAuth
+          ? import('devframe/recipes/interactive-auth')
+          : undefined,
+      ])
+      mountStatic = mountStaticHandler
+      if (authMod)
+        createAuthFn = authMod.createInteractiveAuth
+      const ctx = await resolveHubContext(options, app, cwd, api, mountStaticHandler)
 
       // Publish the host's bare-specifier resolution template before anything
       // registers a dock, so the docks host's bare-specifier capability check
@@ -511,9 +524,10 @@ export function initHub(options: InitHubOptions): HubInstance {
       }
       const manifestState = await ctx.rpc.sharedState.get<Record<string, ClientScriptEntry>>(
         DOCK_RENDERERS_STATE_KEY,
-        { initialValue: {} },
+        { initialValue: manifest },
       )
-      manifestState.mutate(() => manifest)
+      if (manifestState.value() !== manifest)
+        manifestState.mutate(() => manifest)
 
       // Aggregate MCP: one Streamable-HTTP endpoint over the shared
       // context's whole registry. The omitted `'auto'` default mounts when
@@ -555,7 +569,8 @@ export function initHub(options: InitHubOptions): HubInstance {
       }
     },
 
-    mount(ctx, meta) {
+    mount(ctx, meta, api) {
+      const app = api.app
       // `meta.configs` already carries whatever `ctx.staticConfig` collected
       // during init: the UI slot's `setup(ctx)` (branding, dock preferences,
       // …) and any devframe's own contributions. Nothing to add here.
@@ -627,7 +642,7 @@ export function initHub(options: InitHubOptions): HubInstance {
       if (options.ui?.viewer) {
         // The viewer SPA owns the hub base (mounted last, so exact routes above
         // win; frame mounts are longer prefixes and route ahead of it).
-        mountStaticHandler(app, base, resolve(options.ui.viewer.distDir))
+        mountStatic!(app, base, resolve(options.ui.viewer.distDir))
       }
       else {
         // Headless root: the index document, so the base is never a dead end.

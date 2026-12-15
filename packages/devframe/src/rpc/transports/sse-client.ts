@@ -24,14 +24,17 @@ function NOOP(): void {}
 
 /** Split the next complete SSE frame (up to a blank line) off the buffer. */
 function takeFrame(buffer: string): { frame: string, rest: string } | undefined {
-  const boundary = buffer.search(/\n\n|\r\n\r\n/)
-  if (boundary < 0)
+  const lf = buffer.indexOf('\n\n')
+  const crlf = buffer.includes('\r')
+    ? buffer.indexOf('\r\n\r\n')
+    : -1
+  if (lf < 0 && crlf < 0)
     return undefined
+  const useLf = lf >= 0 && (crlf < 0 || lf < crlf)
+  const boundary = useLf ? lf : crlf
   return {
     frame: buffer.slice(0, boundary),
-    rest: buffer.slice(boundary + (buffer[boundary] === '\r'
-      ? 4
-      : 2)),
+    rest: buffer.slice(boundary + (useLf ? 2 : 4)),
   }
 }
 
@@ -39,13 +42,21 @@ function takeFrame(buffer: string): { frame: string, rest: string } | undefined 
 function parseFrame(frame: string): { event: string, data: string[] } {
   let event = 'message'
   const data: string[] = []
-  for (const rawLine of frame.split(/\r?\n/)) {
+  const lines = frame.includes('\r')
+    ? frame.split(/\r?\n/)
+    : frame.split('\n')
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i]!
     if (rawLine.startsWith(':'))
       continue // comment frame (keep-alive ping)
-    if (rawLine.startsWith('event:'))
+    if (rawLine.startsWith('event:')) {
       event = rawLine.slice(6).trimStart()
-    else if (rawLine.startsWith('data:'))
-      data.push(rawLine.slice(5).replace(/^ /, ''))
+    }
+    else if (rawLine.startsWith('data:')) {
+      data.push(rawLine.charCodeAt(5) === 32
+        ? rawLine.slice(6)
+        : rawLine.slice(5))
+    }
   }
   return { event, data }
 }

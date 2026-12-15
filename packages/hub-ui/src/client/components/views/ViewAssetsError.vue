@@ -19,7 +19,7 @@ const emit = defineEmits<{
   retry: []
 }>()
 
-const installCommand = computed(() => `npm install ${props.error.package}@${props.error.version}`)
+const installCommand = computed(() => props.error.installCommand ?? `npm install ${props.error.package}@${props.error.version}`)
 const hint = computed(() => tAround('assets.hint', 'pkg'))
 
 const copied = ref(false)

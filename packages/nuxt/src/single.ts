@@ -69,7 +69,7 @@ export type ModuleOptions = DevframeNuxtModuleOptions
  * import devframe from './src/devframe' // defineDevframe(...) export
  *
  * export default defineNuxtConfig({
- *   modules: [['@devframes/nuxt', { devframe }]],
+ *   modules: [['@devframes/nuxt/single', { devframe }]],
  * })
  * ```
  *

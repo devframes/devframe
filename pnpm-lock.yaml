@@ -556,8 +556,8 @@ catalogs:
       specifier: ^2.14.0
       version: 2.14.0
     skills:
-      specifier: ^1.9.0
-      version: 1.9.0
+      specifier: ^1.10.0
+      version: 1.10.0
     typescript:
       specifier: ^6.0.3
       version: 6.0.3
@@ -705,7 +705,7 @@ importers:
         version: 2.14.0
       skills:
         specifier: catalog:tooling
-        version: 1.9.0
+        version: 1.10.0
       tinyexec:
         specifier: catalog:deps
         version: 1.3.1
@@ -1684,6 +1684,9 @@ importers:
       nostics:
         specifier: catalog:deps
         version: 1.4.0
+      package-manager-detector:
+        specifier: catalog:deps
+        version: 1.9.0
       pathe:
         specifier: catalog:deps
         version: 2.0.3
@@ -10657,9 +10660,6 @@ packages:
     resolution: {integrity: sha512-LaNjtRWUBY++zB5nE/NwcaoMylSPk+S+ZHNB1TzdbMJMny6dynpAGt7X/tl/QYq3TIeE6nxHppbo2LGymrG5Pw==}
     engines: {node: '>=10'}
 
-  package-manager-detector@1.8.0:
-    resolution: {integrity: sha512-yQA4H19AmPEoMUeavPMDIe1higySl/gH/yaQrkT/s07Qp+7pp2hYz30N3z2l5BkjVkF9Ow6o0wjJamm2y7Sn0A==}
-
   package-manager-detector@1.9.0:
     resolution: {integrity: sha512-zAMfbta9nPA8AKkA4WdmNAT8R8s6Dk0/xwPsqNnRidMFcLo1YkLuPDTgs2f64XdzS8vbLNnoJ+uUIkgbz7oRHA==}
 
@@ -11343,8 +11343,8 @@ packages:
     resolution: {integrity: sha512-UuyYlb6z2V697SV8aZLeO50MB1EgKcxvag2nepPwQVioyqcNy/F0zB21scwIJ/vxyDcP0E4C3N8wFAgIW6S+5w==}
     engines: {node: '>=18.0.0'}
 
-  skills@1.9.0:
-    resolution: {integrity: sha512-8p27fa6SnpDLrGIpqbhNIHg8+uukR2lg/0qDoKPk85pU3/zyXiU67tEjvXHLrzybBefIAWpWZ2Oc+enlvSSVqg==}
+  skills@1.10.0:
+    resolution: {integrity: sha512-GCi3k1IoaJuRlra9ebby+ANYphAnkBiehRm6ql+FIGA33pM6cLGTWLyrzC+Pxt5HIT95q5o92niW8B0oKWM2fQ==}
     engines: {node: '>=22.20.0'}
     hasBin: true
 
@@ -18073,7 +18073,7 @@ snapshots:
       args-tokenizer: 0.3.0
       cac: 7.0.0
       jsonc-parser: 3.3.1
-      package-manager-detector: 1.8.0
+      package-manager-detector: 1.9.0
       tinyexec: 1.3.1
       tinyglobby: 0.2.17
       unconfig: 7.5.0
@@ -21936,8 +21936,6 @@ snapshots:
     dependencies:
       p-limit: 3.1.0
 
-  package-manager-detector@1.8.0: {}
-
   package-manager-detector@1.9.0: {}
 
   pako@0.2.9: {}
@@ -22790,9 +22788,9 @@ snapshots:
     dependencies:
       fast-xml-parser: 5.11.2
 
-  skills@1.9.0:
+  skills@1.10.0:
     dependencies:
-      nostics: 1.3.0
+      nostics: 1.4.0
       tar: 7.5.22
       yaml: 2.9.1
 
