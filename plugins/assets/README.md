@@ -1,13 +1,13 @@
 # `@devframes/plugin-assets`
 
-Browse, preview, upload, rename, and delete the files in a directory: a framework-neutral port of Nuxt DevTools' Assets tab, built as a **Vue** SPA on `@antfu/design`.
+Browse, preview, upload, rename, and delete files in a directory. Built as a Vue SPA on `@antfu/design`.
 
 ```sh
 pnpx @devframes/plugin-assets
 ```
 
-Manages `<cwd>/public` by default. The package exports `createAssetsDevframe()` for custom definitions; mount it into a Vite host with `devframeVite()` from `@devframes/vite/single`. Pass `{ dir }` to manage a different directory, `{ baseURL }` to match where the host framework serves it, or `{ write: false }` (`--read-only` on the standalone CLI) for a browse-only deployment.
+Manages `<cwd>/public` by default. Use `createAssetsDevframe()` for custom definitions, and mount it into a Vite host with `devframeVite()` from `@devframes/vite/single`. Pass `{ dir }` for another directory, `{ baseURL }` to match where the host framework serves it, or `{ write: false }` (`--read-only` on the CLI) for browse-only access.
 
-Asset previews load files by their public URL, served by the host framework the devframe is mounted into (Vite/Nuxt/etc. already serve `public/` at `/`), so the devframe doesn't serve the bytes itself. The standalone CLI serves the directory for you.
+Asset previews load files from the host framework's public URL (Vite and Nuxt serve `public/` at `/`). The standalone CLI serves the directory itself.
 
-The standalone server requires devframe's trust handshake by default because it can read, write, and delete real files. The `build` CLI subcommand is disabled by default; see the docs page for why.
+The standalone server requires devframe's trust handshake by default because it reads, writes, and deletes files. The `build` CLI subcommand is disabled by default; see the docs page for details.

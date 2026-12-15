@@ -4,15 +4,13 @@
 > This devframe is experimental and may change without a major version bump until
 > it stabilizes.
 
-A git devframe built on [devframe](https://github.com/devframes/devframe): a
-repository dashboard with a **Next.js App Router + shadcn/ui** SPA over
-type-safe RPC. The node side shells out to `git` and exposes the repository;
-the same bundle runs as a live dev server or a fully static deployment.
+A git repository dashboard built on [devframe](https://github.com/devframes/devframe)
+with a Next.js App Router + shadcn/ui SPA over type-safe RPC. The node side
+runs `git` commands through [`@devframes/service-git`](../../services/git); the
+same bundle runs as a live dev server or a static export.
 
-Status, a SourceTree-style **commit graph**, branches, and diffs, plus staging,
-unstaging, and committing, all through the shared
-[`@devframes/service-git`](../../services/git) wire service. The UI follows the
-system **light/dark** preference with a manual toggle.
+Includes status, commit graph, branches, diffs, staging, unstaging, and
+committing, with system light/dark mode and a manual toggle.
 
 ## Install
 

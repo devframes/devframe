@@ -5,36 +5,32 @@
 > it stabilizes.
 
 Run VS Code in the browser as a devframe panel. The devframe detects a local
-editor binary, launches it on demand, and embeds the editor in an
-auto-authenticated `<iframe>`. The launcher is a **Vue** SPA built on the shared
-`@antfu/design` system.
+editor binary, launches it on demand, and embeds it in an auto-authenticated
+`<iframe>`. The launcher is a Vue SPA built on `@antfu/design`.
 
 ## How it works
 
-- **Detection**: on startup it probes the resolved binary with `--version`.
-  When none is found, the launcher renders install instructions instead of a
-  launch button.
-- **Launch**: the launcher's button starts the editor as a managed child
-  process bound to a free port, scoped to the workspace. Readiness is probed
-  before the iframe loads.
-- **Auto-auth**: the devframe generates fresh auth material per launch and hands
-  it to the already-authorized devframe client, so the editor opens already
-  signed in. `code-server` uses a session cookie (`HASHED_PASSWORD`);
-  `code serve-web` uses a connection token on the URL (`?tkn=`).
+- Detection: probes the resolved binary with `--version` on startup. When none
+  is found, the launcher shows install instructions.
+- Launch: starts the editor as a child process bound to a free port, scoped to
+  the workspace, and waits for readiness before loading the iframe.
+- Auto-auth: generates fresh auth material per launch for the authorized client
+  so the editor opens signed in. `code-server` uses a session cookie
+  (`HASHED_PASSWORD`); `code serve-web` uses a `?tkn=` query token.
 
 ## Backends & modes
 
-`mode: 'local'` (default) embeds a server on this machine; `backend` selects it,
-or leave it unset to auto-detect (prefers `code-server`, then `code serve-web`).
+`mode: 'local'` (default) embeds a local server. Set `backend` explicitly or
+leave it unset to auto-detect (`code-server`, then `code serve-web`).
 
 | `backend` | Binary | Auth |
 |-----------|--------|------|
 | `'code-server'` | Coder [`code-server`](https://github.com/coder/code-server) | password + session cookie |
 | `'ms-code-serve-web'` | Microsoft [`code serve-web`](https://code.visualstudio.com/docs/remote/vscode-server) | connection token (`?tkn=`) |
 
-`mode: 'tunnel'` runs Microsoft's `code tunnel` and embeds the hosted
-`vscode.dev` editor. The first launch surfaces a device-login prompt in the
-launcher; `vscode.dev` handles authentication.
+`mode: 'tunnel'` runs Microsoft's `code tunnel` and embeds `vscode.dev`. The
+first launch shows a device-login prompt in the launcher; `vscode.dev` handles
+authentication.
 
 ## Usage
 

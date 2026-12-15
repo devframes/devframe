@@ -4,16 +4,13 @@
 > This devframe is experimental and may change without a major version bump until
 > it stabilizes.
 
-A built-in devframe that inspects *its own* connection (and, when mounted in a
-hub, the hub's): browse every registered RPC function with its metadata,
-invoke read-only `query`/`static` functions and inspect the results, watch
-shared-state keys update live, explore the agent-exposed API, and (while
-running against a live backend) list the other devframe dev servers running
-alongside it.
+A built-in devframe that inspects its own connection (or the hub connection when
+mounted in a hub): browse registered RPC functions and metadata, invoke
+read-only `query`/`static` functions, watch shared-state keys update live,
+inspect the agent-exposed API, and list other running devframe dev servers.
 
-Ported in spirit from the RPC & State panels of
-[`vitejs/devtools`](https://github.com/vitejs/devtools); rebuilt on devframe's
-framework-neutral client (`connectDevframe`, `rpc.sharedState`) with a Vue + Vite SPA.
+Built on devframe's framework-neutral client (`connectDevframe`,
+`rpc.sharedState`) with a Vue + Vite SPA.
 
 ## Use it standalone
 
@@ -60,7 +57,6 @@ All functions are namespaced `devframes:plugin:inspect:*`:
 | `list-instances` | `query` (live) | Every devframe dev server currently running on the machine, discovered through the shared instance registry. Powers the read-only Instances tab. |
 
 The three snapshot `query` functions are agent-exposed (read-only) and bake into
-the static dump, so the inspector still lists functions, state keys, and the
-agent-exposed API when deployed as a static SPA. `list-instances` is live rather
-than baked (the set of running processes is meaningless in a static dump), so
-the Instances tab appears only against a live backend.
+the static dump, so functions, state keys, and the agent API still load in
+static builds. `list-instances` is live-only, so the Instances tab appears only
+with a live backend.
