@@ -109,11 +109,12 @@ export function createRpcStreamingServerHost(rpc: RpcFunctionsHost): RpcStreamin
       const session = rpc.getCurrentRpcSession()
       if (!session)
         return
-      const key = streamKey(channelName, id)
-      session.meta.subscribedStreams ??= new Set()
-      session.meta.subscribedStreams.add(key)
-      record.subscribers.add(session.meta)
       cancelRetention(record)
+      if (!record.sink.closed) {
+        session.meta.subscribedStreams ??= new Set()
+        session.meta.subscribedStreams.add(streamKey(channelName, id))
+        record.subscribers.add(session.meta)
+      }
 
       const afterSeq = opts?.afterSeq ?? 0
       for (const buffered of record.sink.buffer) {
@@ -140,6 +141,7 @@ export function createRpcStreamingServerHost(rpc: RpcFunctionsHost): RpcStreamin
           optional: true,
           filter: client => client.$meta === session.meta,
         })
+        maybeFreeStream(state, id)
       }
     },
   })
@@ -255,29 +257,43 @@ export function createRpcStreamingServerHost(rpc: RpcFunctionsHost): RpcStreamin
         subscribers: new Set(),
         unbinders: [],
       }
+      const previous = state.streams.get(sink.id)
+      if (previous)
+        cancelRetention(previous)
       state.streams.set(sink.id, record)
 
       record.unbinders.push(
         sink.events.on('chunk', (seq, chunk) => {
+          const subscribers = record.subscribers
           rpc.broadcast({
             method: DEVFRAME_EVENTS.broadcast.streamingChunk,
             args: [name, sink.id, seq, chunk],
             event: true,
             optional: true,
-            filter: client => record.subscribers.has(client.$meta as DevframeNodeRpcSessionMeta),
+            filter: client => subscribers.has(client.$meta as DevframeNodeRpcSessionMeta),
           })
         }),
       )
       record.unbinders.push(
         sink.events.on('end', (error) => {
+          // Pending chunk and end filters must still see the original subscribers.
+          const subscribers = record.subscribers
           rpc.broadcast({
             method: DEVFRAME_EVENTS.broadcast.streamingEnd,
             args: [name, sink.id, error],
             event: true,
             optional: true,
-            filter: client => record.subscribers.has(client.$meta as DevframeNodeRpcSessionMeta),
+            filter: client => subscribers.has(client.$meta as DevframeNodeRpcSessionMeta),
           })
-          maybeFreeStream(state, sink.id)
+          record.subscribers = new Set()
+          const current = state.streams.get(sink.id)
+          const key = streamKey(name, sink.id)
+          for (const meta of subscribers) {
+            if (!current?.subscribers.has(meta))
+              meta.subscribedStreams?.delete(key)
+          }
+          if (current === record)
+            maybeFreeStream(state, sink.id)
         }),
       )
 
