@@ -57,21 +57,25 @@ export function RpcProvider({
   baseURL = './',
   connectionMeta,
 }: RpcProviderProps): ReactNode {
-  const [state, setState] = useState<DevframeRpcState>(INITIAL)
-  const [previousBaseURL, setPreviousBaseURL] = useState(baseURL)
+  const [connection, setConnection] = useState({ baseURL, state: INITIAL })
 
-  // Reset before children render so they never see the previous connection.
-  if (baseURL !== previousBaseURL) {
-    setPreviousBaseURL(baseURL)
-    setState(INITIAL)
-  }
+  if (connection.baseURL !== baseURL)
+    setConnection({ baseURL, state: INITIAL })
 
   useEffect(() => {
     let active = true
     let client: DevframeRpcClient | undefined
+
+    // The previous connection can still emit events before its effect cleanup.
+    const publish = (state: DevframeRpcState): void => {
+      setConnection(current => current.baseURL === baseURL
+        ? { baseURL, state }
+        : current)
+    }
+
     const sync = (): void => {
       if (active && client)
-        setState({ rpc: client, status: client.status, error: client.connectionError })
+        publish({ rpc: client, status: client.status, error: client.connectionError })
     }
 
     const offs: Array<() => void> = []
@@ -88,7 +92,7 @@ export function RpcProvider({
       },
       (err: unknown) => {
         if (active) {
-          setState({
+          publish({
             rpc: null,
             status: 'error',
             error: err instanceof Error
@@ -108,7 +112,7 @@ export function RpcProvider({
     // `connectionMeta` is a plain descriptor; re-connect only when the base changes.
   }, [baseURL])
 
-  return <RpcContext.Provider value={state}>{children}</RpcContext.Provider>
+  return <RpcContext.Provider value={connection.state}>{children}</RpcContext.Provider>
 }
 
 function useDevframeState(): DevframeRpcState {

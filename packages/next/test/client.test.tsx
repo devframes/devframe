@@ -1,6 +1,6 @@
 import { DEVFRAME_EVENTS } from 'devframe/constants'
 import { Window } from 'happy-dom'
-import { act, StrictMode } from 'react'
+import { act, StrictMode, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { RpcProvider, useRpc, useRpcStatus } from '../src/client'
@@ -133,6 +133,35 @@ it('closes each connection when its own effect ends', async () => {
     expect(c.rpc.close).toHaveBeenCalledOnce()
 })
 
+it('ignores status updates from the previous URL before its effect cleanup', async () => {
+  const first = connection()
+  const second = connection()
+  render('/one/')
+  await act(async () => first.resolve())
+
+  function DuringSwitch() {
+    useLayoutEffect(() => {
+      expect(first.rpc.close).not.toHaveBeenCalled()
+      first.rpc.status = 'disconnected'
+      first.listeners.get(connectionStatus)!()
+    }, [])
+    return <Consumer />
+  }
+
+  observe.mockClear()
+  act(() => root.render(<RpcProvider baseURL="/two/"><DuringSwitch /></RpcProvider>))
+  expect(first.rpc.close).toHaveBeenCalledOnce()
+  expect(observe).toHaveBeenCalled()
+  for (const snapshot of observe.mock.calls) {
+    expect(snapshot).toEqual([
+      null,
+      { status: 'connecting', error: null },
+    ])
+  }
+  await act(async () => second.resolve())
+  expect(observe).toHaveBeenLastCalledWith(second.rpc, { status: 'connected', error: null })
+})
+
 it('keeps the second StrictMode connection when the first resolves last', async () => {
   const first = connection()
   const second = connection()
@@ -141,7 +170,8 @@ it('keeps the second StrictMode connection when the first resolves last', async 
   await act(async () => first.resolve())
   expect(first.rpc.events.on).not.toHaveBeenCalled()
   expect(first.rpc.close).toHaveBeenCalledOnce()
-  expect(updates).toHaveBeenCalledExactlyOnceWith({ rpc: second.rpc, status: 'connected', error: null })
+  expect(updates).toHaveBeenCalledTimes(1)
+  expect(observe).toHaveBeenLastCalledWith(second.rpc, { status: 'connected', error: null })
   expect(second.rpc.close).not.toHaveBeenCalled()
   act(() => root.unmount())
   expect(second.rpc.close).toHaveBeenCalledOnce()
