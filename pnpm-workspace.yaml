@@ -10,6 +10,7 @@ blockExoticSubdeps: false
 minimumReleaseAgeExcludePrune: true
 minimumReleaseAgeExclude:
   - '@antfu/design@0.6.0'
+  - '@ui-sdk/*'
   - reka-ui@2.11.0
   - '@radix-ui/react-presence@1.1.11'
   - launch-editor@2.14.2
@@ -178,6 +179,11 @@ catalogs:
     '@radix-ui/react-slot': ^1.5.0
     '@shikijs/magic-move': ^4.6.0
     '@sveltejs/vite-plugin-svelte': ^7.3.1
+    '@ui-sdk/core': ^0.1.0-beta.25
+    '@ui-sdk/react': ^0.1.0-beta.25
+    '@ui-sdk/svelte': ^0.1.0-beta.25
+    '@ui-sdk/vue': ^0.1.0-beta.25
+    '@ui-sdk/web': ^0.1.0-beta.25
     '@unocss/postcss': ^66.13.0
     '@unocss/preset-icons': ^66.13.0
     '@unocss/reset': ^66.13.0

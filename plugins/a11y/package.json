@@ -70,6 +70,8 @@
     "@antfu/design": "catalog:frontend",
     "@devframes/plugin-a11y--assets": "workspace:*",
     "@devframes/vite": "workspace:*",
+    "@ui-sdk/core": "catalog:frontend",
+    "@ui-sdk/web": "catalog:frontend",
     "axe-core": "catalog:frontend",
     "colorjs.io": "catalog:frontend",
     "devframe": "workspace:*",

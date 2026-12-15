@@ -72,6 +72,8 @@
     "@standard-schema/spec": "catalog:deps",
     "@storybook/addon-docs": "catalog:storybook",
     "@storybook/vue3-vite": "catalog:storybook",
+    "@ui-sdk/core": "catalog:frontend",
+    "@ui-sdk/vue": "catalog:frontend",
     "@unocss/preset-icons": "catalog:frontend",
     "@vitejs/plugin-vue": "catalog:build",
     "colorjs.io": "catalog:frontend",

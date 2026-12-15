@@ -74,6 +74,8 @@
     "@storybook/react-vite": "catalog:storybook",
     "@types/react": "catalog:types",
     "@types/react-dom": "catalog:types",
+    "@ui-sdk/core": "catalog:frontend",
+    "@ui-sdk/react": "catalog:frontend",
     "@unocss/postcss": "catalog:frontend",
     "@vitejs/plugin-react-oxc": "catalog:storybook",
     "clsx": "catalog:frontend",

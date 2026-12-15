@@ -30,6 +30,23 @@ Two shadow-root gotchas the ahead-of-time CSS builder MUST compensate for (both 
 - Before making new components or inline DOM elements, always check whether an `@antfu/design` component can be reused.
 - **hub-ui text goes through `t()`.** Every user-facing string in `packages/hub-ui/src/client` (templates, tooltips, `aria-label`s, command titles, confirm copy) MUST be a key in `client/i18n/locales/en.json` rendered with `t()` / `tAround()` from `client/i18n`, never a literal. A new key lands in every locale file in the same change; the i18n test enforces the lockstep. Brand names and `DF` diagnostics stay untranslated.
 
+## Interactive primitives and agent support (`@ui-sdk/*`)
+
+Every built-in devframe under `plugins/*` keeps `@antfu/design` for visual styling, semantic tokens, and display components (`Display*`, `badge`, `btn-action`, `bg-base`, `color-base`). Interactive primitives and browser agent bridges come from `@ui-sdk/*`:
+
+- Vue devframes (`assets`, `code-server`, `data-inspector`, `inspect`, `messages`, `og`) use `@ui-sdk/core` and `@ui-sdk/vue`.
+- The React devframe (`git`) uses `@ui-sdk/core` and `@ui-sdk/react`.
+- The Svelte devframe (`terminals`) uses `@ui-sdk/core` and `@ui-sdk/svelte`.
+- The Solid 1.9 devframe (`a11y`) uses `@ui-sdk/core` and `@ui-sdk/web`, because `@ui-sdk/solid` requires Solid 2.
+
+Follow these rules in `plugins/*`:
+
+- Import `@ui-sdk/core/layer.css` first in each SPA entry or global stylesheet, before `@antfu/design/styles.css` and UnoCSS. This places the `ui-sdk` cascade layer below app utilities.
+- Import each primitive from its own subpath entry (for example `@ui-sdk/vue/tabs`), never from a package root.
+- Style `@ui-sdk/*` state attributes with bracketed UnoCSS variants (`data-[selected]:*`, `data-[checked]:*`, `data-[pressed]:*`, `data-[highlighted]:*`, `data-[open]:*`, `data-[starting-style]:*`, `data-[ending-style]:*`). UnoCSS `presetWind4` does not match unbracketed Tailwind v4 forms such as `data-selected:*`.
+- Connect each SPA entry to `@ui-sdk/<framework>/agent` with `createAgent()` and `registerTools(agent, { allow })` for WebMCP support. Call the returned `unregister` function on cleanup or HMR dispose. `registerTools` is a safe no-op when `document.modelContext.registerTool` is absent.
+- Mark destructive confirmations with `data-agent-confirm="<description>"` so browser agents cannot run them without approval.
+
 ## Storybook
 
 Each plugin's storybook follows one setup - co-located `*.stories.*`, a `viteFinal` that adds the framework plugin + `unocss/vite` (pointed at the plugin's `uno.config`), `@antfu/design/styles.css`, a `theme` toggle on the `.dark` class, and a `bg-base color-base` decorator. The Vue surface (inspect, `@storybook/vue3-vite`) showcases the `@antfu/design` components in real use - the visual reference the React/Svelte/Solid/vanilla ports match, mirroring [`@antfu/design`'s own storybook](https://github.com/antfu/design/tree/main/storybook).

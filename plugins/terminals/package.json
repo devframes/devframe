@@ -77,6 +77,8 @@
     "@storybook/svelte-vite": "catalog:storybook",
     "@sveltejs/vite-plugin-svelte": "catalog:frontend",
     "@types/node": "catalog:types",
+    "@ui-sdk/core": "catalog:frontend",
+    "@ui-sdk/svelte": "catalog:frontend",
     "@xterm/addon-fit": "catalog:frontend",
     "@xterm/xterm": "catalog:frontend",
     "colorjs.io": "catalog:frontend",

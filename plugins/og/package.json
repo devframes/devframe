@@ -73,6 +73,8 @@
     "@storybook/addon-docs": "catalog:storybook",
     "@storybook/vue3-vite": "catalog:storybook",
     "@types/node": "catalog:types",
+    "@ui-sdk/core": "catalog:frontend",
+    "@ui-sdk/vue": "catalog:frontend",
     "@vitejs/plugin-vue": "catalog:build",
     "devframe": "workspace:*",
     "h3": "catalog:deps",
