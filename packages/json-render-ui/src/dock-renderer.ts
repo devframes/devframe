@@ -14,22 +14,9 @@ export interface JsonRenderDockRendererOptions {
 }
 
 /**
- * Build a hub dock renderer for `'json-render'` entries. Register it at
- * `createDevframeClientRuntime` boot:
- *
- * ```ts
- * createDevframeClientRuntime({
- *   renderers: { 'json-render': createJsonRenderDockRenderer() },
- * })
- * ```
- *
- * For a shared-state view (`entry.view.stateKey`) it subscribes to the live
- * spec and re-renders on every update; for an inline view (`entry.view.spec`)
- * it renders the embedded spec directly, with no shared-state round-trip, the
- * path a client-synthesized view takes. Either way it mounts a Vue app
- * rendering {@link JsonRenderView} and disposes cleanly, unmounting the app and
- * unsubscribing any shared-state listener, when the dock deactivates (the
- * client host drives that).
+ * Hub dock renderer for `'json-render'` entries (`createDevframeClientRuntime({ renderers })`).
+ * Subscribes to `entry.view.stateKey` or renders inline `entry.view.spec` directly,
+ * unmounting the Vue app and unsubscribing on dispose.
  */
 export function createJsonRenderDockRenderer(
   options: JsonRenderDockRendererOptions = {},

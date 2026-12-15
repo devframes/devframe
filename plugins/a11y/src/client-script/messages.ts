@@ -1,13 +1,7 @@
 /**
- * Mirrors scan results into the hub's messages feed when the page script is booted
- * as a dock **client script** (`createDevframeClientRuntime()` calls the page script's
- * default export with its `DockClientScriptContext`).
- *
- * The hub context is consumed by duck-typing a minimal structural slice, so
- * the page script keeps no build- or runtime dependency on `@devframes/hub` and the
- * bundle stays self-contained; a standalone `<script type="module">` boot
- * simply has no messages client and skips the feed. Mirrors the pattern used
- * by the terminals and code-server plugins for `ctx.terminals`.
+ * Mirrors scan results into the hub messages feed when booted as a dock client
+ * script. Duck-types the hub context to avoid a `@devframes/hub` dependency;
+ * standalone script boots skip the feed.
  */
 import type { Impact, ScanReport } from '../shared/protocol.ts'
 import { A11Y_DEFAULT_DOCK_ID } from '../shared/protocol.ts'

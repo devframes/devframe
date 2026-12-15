@@ -156,18 +156,10 @@ export async function loadAutoMcpAdapter(
 }
 
 /**
- * Resolve the `mcp` entry a `__connection.json` should advertise for a dev
- * server started with the given `mcp` option, or `undefined` when the route
- * is disabled. `'auto'` (the omitted default) resolves at mount time against
- * the live agent surface, so hand-rolled meta advertises it only for an
- * explicit setting; the adapters advertise the actually-mounted route
- * themselves.
- *
- * Hosted bridges that hand-roll their connection meta pass the side-car
- * `port`: the advertised path becomes absolute (the side-car mounts at `/`)
- * and the client dials `<page-host>:<port><path>`. Without `port` the path
- * stays relative, resolved against `__connection.json`'s own location (the
- * same-server default).
+ * Resolve the `mcp` entry for `__connection.json`, or `undefined` when disabled.
+ * `'auto'` resolves at mount time against the live agent API; adapters advertise
+ * the mounted route themselves. Pass side-car `port` for an absolute path on
+ * `<page-host>:<port><path>`, or omit for a path relative to `__connection.json`.
  */
 export function resolveMcpConnectionMeta(
   mcp: McpSetting | undefined,

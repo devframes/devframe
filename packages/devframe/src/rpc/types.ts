@@ -28,9 +28,8 @@ export type RpcFunctionType = 'static' | 'action' | 'event' | 'query'
  */
 export interface RpcFunctionAgentOptions {
   /**
-   * Human-readable description shown to the agent. Required, since agents
-   * rely on this to decide when to invoke the tool. Keep it to ~1–3
-   * sentences explaining what the tool does and when to use it.
+   * Required description shown to the agent (1-3 sentences covering what the
+   * tool does and when to invoke it).
    */
   description: string
   /**

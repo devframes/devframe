@@ -20,102 +20,52 @@ import { diagnostics } from './diagnostics'
 
 export interface BuildHubOptions {
   /**
-   * Output directory the hub subtree is written into. It corresponds to the
-   * hub {@link BuildHubOptions.base} at serve time: building with
-   * `base: '/__devframes/'` into `dist/__devframes` makes the deployed app's
-   * `dist/` servable as-is by any static file server. A mount served outside
-   * the hub base (a devframe SPA or asset dir kept as a sibling of it) is
-   * written to this directory's parent (the deploy root) by its absolute path,
-   * so `dist/` still serves the whole layout.
+   * Output directory for the hub subtree (matches {@link base} at serve time).
+   * Mounts outside {@link base} write to `outDir`'s parent (deploy root) by absolute path.
    */
   outDir: string
-  /**
-   * Mount base the deployed hub answers under (baked into every absolute URL
-   * the build emits: page-script rewrites, renderer modules, per-frame meta
-   * pointers). Default: `/__devframes/`.
-   */
+  /** Mount base baked into emitted absolute URLs. @default '/__devframes/' */
   base?: string
-  /**
-   * URL prefix the deploy root is served under (e.g. `/ci-build-123456/`).
-   * Root-absolute URLs the build emits are rebased under it, so the output
-   * works below the domain root. Must be a prefix of
-   * {@link BuildHubOptions.base}. Default: `/`.
-   */
+  /** URL prefix the deploy root is served under (must be a prefix of {@link base}). @default '/' */
   deployBase?: string
-  /** Devframes to bake as docks, same input as `initHub({ devframes })`. */
+  /** Devframes to bake as docks (same input as `initHub({ devframes })`). */
   devframes?: DevframesInput
   /**
-   * Bring your own already-mounted hub context instead of `devframes`, the
-   * build counterpart of `initHub({ context })`: a host that assembled
-   * `createHubContext` + `ctx.install` itself (Vite DevTools' kit-augmented
-   * context, devframes mounted from Vite plugins) hands the mounted context
-   * here and `buildHub` bakes it, reading `ctx.frames` and
-   * `ctx.views.buildStaticDirs` for what to emit. `configure` and the UI
-   * slot's `setup` still run against it, so pass them here rather than running
-   * them yourself. Mutually exclusive with `devframes`.
+   * Pre-mounted hub context to bake instead of `devframes` (mutually exclusive).
+   * Reads `ctx.frames` and `ctx.views.buildStaticDirs`; still runs `configure` and `ui.setup`.
    */
   context?: DevframeHubContext
-  /** Host-level wire services, same contract as `initHub({ services })`. */
+  /** Host-level wire services (same contract as `initHub({ services })`). */
   services?: DevframeServiceInput[]
-  /** Host-level Tracing Channels, same contract as `initHub({ tracing })`. */
+  /** Host-level Tracing Channels (same contract as `initHub({ tracing })`). */
   tracing?: DevframeTracingOptions
   /** Extra RPC declarations registered at context creation. */
   rpcDeclarations?: CreateHubContextOptions['builtinRpcDeclarations']
-  /**
-   * Runs once the context exists and every `devframes` entry is mounted;
-   * register docks, commands, and messages surfaces here, exactly like
-   * `initHub({ configure })`. Everything it registers is baked into the
-   * static shared-state snapshot.
-   */
+  /** Runs after devframes mount to register docks, commands, and messages into the snapshot. */
   configure?: (ctx: DevframeHubContext) => void | Promise<void>
-  /**
-   * The hub's UI slot: the viewer SPA is copied to the hub base, the
-   * `embedded.js` bootstrap next to it, and `setup(ctx)` runs so its static
-   * config (branding, dock preferences) is baked into the connection meta.
-   */
+  /** Hub UI slot: copies viewer SPA and `embedded.js` and runs `setup(ctx)` into connection meta. */
   ui?: DevframeHubUi
-  /** Prebuilt dock-renderer modules, copied to `<base>__renderers/<type>.mjs`. */
+  /** Prebuilt dock-renderer modules copied to `<base>__renderers/<type>.mjs`. */
   renderers?: readonly DockRendererRegistration[]
   /** Name written into `<base>__index.json`. */
   name?: string
   /** Version written into `<base>__index.json`. */
   version?: string
-  /** Working directory for the hub context. Default: `process.cwd()`. */
+  /** Working directory for the hub context. @default process.cwd() */
   cwd?: string
-  /** Override where persisted devframe state lives during the build. */
+  /** Override persisted state paths during the build. */
   getStorageDir?: (scope: DevframeStorageScope) => string
-  /** Pretty-print RPC dump JSON files. Default: `false` (minified shards). */
+  /** Pretty-print RPC dump JSON files. @default false */
   pretty?: boolean
-  /**
-   * Remove {@link BuildHubOptions.outDir} before writing. Default `true`,
-   * matching a from-scratch build. Pass `false` to bake into a directory that
-   * already holds sibling output (an app's own `dist/` the hub subtree lives
-   * beside).
-   */
+  /** Remove {@link outDir} before writing; pass `false` to emit beside existing build output. @default true */
   clean?: boolean
 }
 
 /**
- * Produce a self-contained static deploy of a whole hub, the multi-devframe
- * counterpart of devframe's `createBuild`:
- *
- *   - Build a `mode: 'build'` hub context and mount every devframe (or reuse a
- *     `context` a host mounted itself): each SPA is copied to `<outDir>/<id>/`,
- *     an absolute-path page script to `<outDir>/<id>/__page-script/`, and its
- *     `setup(ctx)` runs.
- *   - Copy the UI slot's viewer SPA, `embedded.js`, and the renderer
- *     modules, and write the discovery documents (`__index.json`,
- *     `__client-imports.js`).
- *   - Write `__connection.json` (`{ backend: 'static' }`, carrying
- *     `ctx.staticConfig` as `configs`) at the hub base and at every frame
- *     base (each pointing back at the hub's own meta via `baseUrl`).
- *   - Bake the shared RPC dump under `<outDir>/__rpc-dump/`: every
- *     `static`/`snapshot` RPC plus a snapshot of each shared-state key
- *     (docks, commands, renderer manifest), so `createDevframeClientRuntime`
- *     and every frame SPA boot from the dump with no live server.
- *
- * Reads work from the baked dump; live writes (messages, terminals, commands
- * execution) have no server and degrade to no-ops in the clients.
+ * Bake a hub into a self-contained static directory: copies devframe SPAs, UI
+ * slot assets, and renderer modules, writes `backend: 'static'` connection
+ * metadata, and dumps static/snapshot RPCs plus shared-state snapshots to
+ * `<outDir>/__rpc-dump/`.
  */
 export async function buildHub(options: BuildHubOptions): Promise<void> {
   if (options.context && options.devframes?.length)

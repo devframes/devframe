@@ -2,26 +2,24 @@
 title: 'Introduction'
 navigation:
   icon: i-lucide-book-open
-description: 'Devframe is a framework-neutral foundation for building a devtool once and running it everywhere - inside any host framework, as a standalone tool, or through a coding agent.'
+description: 'Devframe is a framework-neutral foundation for building a devtool once and running it in any host framework, as a standalone tool, or through a coding agent.'
 ---
 
-**Devframe is a framework-neutral foundation for building a devtool once and running it everywhere - inside any host framework, as a standalone tool, or through a coding agent.** A devtool here is anything that makes a program's implicit state visible and interactive: an inspector, a build or bundle analyzer, an asset viewer, a state or data explorer, a terminal. You describe such a tool one time, and the same definition mounts almost anywhere. Think of it as [`unplugin`](https://unplugin.unjs.io/) for devtools.
+Devframe is a framework-neutral foundation for building a devtool once and running it in any host framework, as a standalone tool, or through a coding agent. A devtool makes a program's implicit state visible and interactive: an inspector, build analyzer, asset viewer, data explorer, or terminal. Define the tool once and mount it anywhere, like [`unplugin`](https://unplugin.unjs.io/) for devtools.
 
 ## Why it exists
 
-Most devtools rebuild the same plumbing (node–browser communication, state synchronization, serialization, static-asset hosting, a web interface) and wire it to one framework's dev server. The same idea then gets rebuilt, slightly differently, for the next framework, so effort fragments across the ecosystem instead of compounding.
+Most devtools rebuild the same infrastructure (node-to-browser communication, state synchronization, serialization, static-asset hosting, and a web interface) tied to one framework's dev server. Each framework then rebuilds the same tool separately.
 
-Devframe moves that boundary. A capability is defined once against a stable interface and runs on every supported host framework, so a good tool can be built once, travel further, and improve through the work of more communities.
+Devframe moves that boundary. Define a capability once against one interface and run it on every supported host framework.
 
 ## Who it's for
 
-- **Devtool authors** who want one tool to run standalone, embed in a host framework, ship as a CLI or static report, and answer to a coding agent, without maintaining a separate version per environment.
-- **Framework and build-tool teams** who want to offer devtools without rebuilding shared infrastructure, and to inherit capabilities other communities already built.
-- **Anyone** who wants a tool's state and actions available to both a human UI and a coding agent from one source of truth.
+- Devtool authors who want one tool to run standalone, embed in a host framework, ship as a CLI or static report, and expose actions to a coding agent.
+- Framework and build-tool teams who want shared devtools infrastructure and existing community tools.
+- Teams that want one source of truth backing both a human UI and a coding agent.
 
-With a coding agent to scaffold the boilerplate, Devframe is also a fast foundation for standing up a bespoke, specific-need, or even one-off devtool.
-
-New here? [Answer a few questions about your devtool](/guide/getting-started) and get a reading list tailored to it. For the story behind Devframe, read [Pluggable, Extensible, and Playful DevTools](/posts/pluggable-extensible-playful-devtools).
+Use the [getting started wizard](/guide/getting-started) to generate a reading list, or read [Pluggable, Extensible, and Playful DevTools](/posts/pluggable-extensible-playful-devtools) for the background.
 
 ## One definition, one standard handler
 

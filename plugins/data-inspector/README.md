@@ -1,10 +1,10 @@
 # @devframes/plugin-data-inspector
 
-Inspect live server-side objects interactively. Other devframes and host frameworks register **data sources**; the workbench composes [jora](https://github.com/discoveryjs/jora) queries against them (executed in the process that owns the objects) and renders normalized results in a [discovery.js](https://github.com/discoveryjs/discovery) struct view with type badges, a shape panel, saved queries, and shareable URL state. Deep graphs expand a level at a time (`load deeper` fetches each subtree on demand), an optional poller re-runs the query every N seconds, and a toolbar offers expand/collapse-all and copy.
+Inspect live server-side objects interactively. Devframes and host frameworks register data sources; the workbench runs [jora](https://github.com/discoveryjs/jora) queries in the owning process and renders results in a [discovery.js](https://github.com/discoveryjs/discovery) struct view with type badges, a shape panel, saved queries, and shareable URL state. Deep graphs expand one level at a time (`load deeper`), and an optional poller re-runs the query on an interval.
 
 ## Register a data source
 
-The registry is **process-global**: register from anywhere, before or after the devframe mounts:
+The registry is process-global. Register before or after the devframe mounts:
 
 ```ts
 import { registerDataSource } from '@devframes/plugin-data-inspector/registry'
@@ -34,9 +34,9 @@ ctx.services.whenAvailable('devframes:plugin:data-inspector:sources', (sources) 
 
 ## Writable sources
 
-Sources opt into live edits with `writable: true`: on the root view (`$`), every value grows an edit affordance that opens a side panel where you set a value (string / number / boolean / null / undefined / JSON), add or delete entries, or rename keys; the mutation is applied **in place to the live object** through the `write` RPC. Read-only stays the default; `static: true` sources are memoized snapshots and always stay read-only (declaring both reports `DP_DATA_INSPECTOR_0004`).
+Set `writable: true` to allow live edits from the root view (`$`). Each value opens an edit panel to set values (string, number, boolean, null, undefined, JSON), add or delete entries, or rename keys. The `write` RPC applies mutations in place to the live object. Sources are read-only by default, and `static: true` sources stay read-only (declaring both reports `DP_DATA_INSPECTOR_0004`).
 
-`registerDataSource` returns a handle; call `notifyChanged()` whenever the data changes outside the inspector so connected views re-run, or hand the devframe a bridge to the source's own change signal via `subscribe`:
+`registerDataSource` returns a handle. Call `notifyChanged()` when data changes outside the inspector, or pass `subscribe` to bridge the source's own change events:
 
 ```ts
 const handle = registerDataSource({
@@ -97,13 +97,13 @@ or with zero code changes:
 DEVFRAME_DATA_INSPECTOR=1 node --import @devframes/plugin-data-inspector/inject server.js
 ```
 
-On the zero-code path there's nowhere to call `registerDataSource`, so the inject entry auto-registers a **`globalThis`** source: assign what you want to inspect onto the global object (`globalThis.store = store`) and query it live. Opt out with `DEVFRAME_DATA_INSPECTOR_GLOBAL=0`.
+On the zero-code path, the inject entry auto-registers a `globalThis` source. Assign values to inspect onto `globalThis` (`globalThis.store = store`) and query them live. Opt out with `DEVFRAME_DATA_INSPECTOR_GLOBAL=0`.
 
-The inject entry binds `127.0.0.1`, requires devframe's trust handshake with a per-run token by default, and advertises its endpoint in `node_modules/.data-inspector/discovery.json`, which `pnpx @devframes/plugin-data-inspector attach` picks up automatically.
+The inject entry binds `127.0.0.1`, requires devframe's trust handshake with a per-run token by default, and writes its endpoint to `node_modules/.data-inspector/discovery.json` for `pnpx @devframes/plugin-data-inspector attach`.
 
 > [!WARNING]
 > A connected inspector runs eval-grade jora queries against live objects: queries can invoke functions reachable as own properties and fire getters. Treat the inject endpoint like a debugger port: keep it on loopback and keep auth on.
 
 ## Saved queries
 
-Recipes (`{ query, title?, description?, ...filters }`) persist id-keyed in two scopes: **workspace** (committable, `getStorageDir('workspace')/data-inspector/queries.json`, shared with the team) and **project** (per-checkout, under `node_modules`).
+Recipes (`{ query, title?, description?, ...filters }`) persist by id in two scopes: workspace (committable, `getStorageDir('workspace')/data-inspector/queries.json`) and project (per-checkout, under `node_modules`).

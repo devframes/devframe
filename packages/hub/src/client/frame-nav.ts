@@ -355,8 +355,7 @@ function deriveFallbackUrl(base: string, navTarget: NavTarget): string {
 function serializeNavQuery(query: Record<string, string | readonly string[]>): string {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) {
-    // `typeof` (not `Array.isArray`) so the string branch narrows cleanly;
-    // `Array.isArray` leaves a `readonly string[]` in the negative branch.
+    // Use `typeof` so TS narrows `readonly string[]` in the else branch (`Array.isArray` does not).
     if (typeof value === 'string') {
       params.set(key, value)
     }

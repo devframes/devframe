@@ -1,16 +1,7 @@
 /**
  * Layout tunables for the floating dock bar (`Dock.vue`).
- *
- * Every spatial magic number the float-mode shell relies on lives here (bar
- * dimensions, viewport spacing, item capacity and drag-snapping behaviour), so
- * the bar's look and feel can be adjusted from a single place instead of being
- * scattered across the component's template, script and stylesheet.
- *
- * Pixel values are logical CSS pixels. Percent values are relative to the
- * viewport (the panel store persists `left`/`top` as `0`–`100` percentages).
- * The dimension fields ({@link DockLayout.barHeight} and friends) are projected
- * to CSS custom properties by {@link dockLayoutCssVars} and consumed by
- * `style.css`; the rest feed the positioning math in this module.
+ * Pixel values are CSS pixels; percent values are relative to the viewport
+ * (`0`-`100`). Dimension fields map to CSS custom properties via {@link dockLayoutCssVars}.
  */
 export interface DockLayout {
   /** Height of the floating dock bar, in px. */
@@ -128,10 +119,7 @@ export function resolveViewportMargins(safeArea: DockMargins, layout: DockLayout
   }
 }
 
-/**
- * Snap a `0`–`100` viewport percentage toward the nearest edge (`0` / `100`) or
- * the center (`50`) when it falls inside the configured snap zones.
- */
+/** Snap a `0`-`100` viewport percentage to the nearest edge (`0`/`100`) or center (`50`) within snap zones. */
 export function snapDockPercent(value: number, layout: DockLayout): number {
   if (value < layout.edgeSnapPercent)
     return 0

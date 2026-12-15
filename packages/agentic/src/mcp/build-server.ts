@@ -649,10 +649,9 @@ function mcpContentOf(name: string, result: unknown): McpContentBlock[] | undefi
 }
 
 /**
- * MCP constrains a tool's `outputSchema` to a JSON Schema of `type:
- * "object"`; clients (the SDK included) reject anything else. Non-object
- * return schemas (e.g. a schema for `void` / a bare string) simply project
- * no output schema; the text content still carries the result.
+ * MCP restricts `outputSchema` to JSON Schema `type: "object"`. Non-object
+ * schemas (e.g. `void` or bare strings) omit `outputSchema`; text content still
+ * carries the result.
  */
 function usableOutputSchema(schema: unknown): unknown {
   return schema && typeof schema === 'object' && (schema as { type?: unknown }).type === 'object'

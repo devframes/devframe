@@ -15,7 +15,7 @@ Built-in [wire services](/guide/services#wire-services) (`@devframes/service-*`)
 
 ## Installing a service
 
-Services are **declarative**: a devframe lists what it consumes on its definition; a hub lists shared ones on `initHub`:
+Services are declarative: a devframe lists what it consumes on its definition, and a hub lists shared services on `initHub`:
 
 ```ts
 defineDevframe({
@@ -33,4 +33,4 @@ defineDevframe({
 })
 ```
 
-The host constructs each declared service **once**, before any `setup(ctx)` runs, so setup consumes it synchronously via `ctx.services.get(pkg)`. On the RPC client, feature-detect with `rpc.services.has(pkg)`.
+The host constructs each declared service once before any `setup(ctx)` runs, so setup reads it synchronously via `ctx.services.get(pkg)`. On the RPC client, feature-detect with `rpc.services.has(pkg)`.

@@ -163,7 +163,7 @@ Portability
 The same handler, mounted natively
 
 #description
-A devframe's boundary is simply the Web Standard `Request` and `Response`. Any framework that speaks that (or connect-style middleware) mounts the same tool and inherits the whole ecosystem. Only the host-framework-facing glue changes. [See all adapters](/adapters/initiate).
+A devframe's boundary is the Web Standard `Request` and `Response`. Any framework that supports them (or connect-style middleware) mounts the same tool and inherits the ecosystem. Only the host-framework glue changes. [See all adapters](/adapters/initiate).
 
 #code-0
   ```ts [server.ts]

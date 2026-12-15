@@ -11,54 +11,27 @@ import { resolveStaticAssetsSource } from 'devframe/utils/remote-assets'
 import { serveStaticNodeMiddleware } from 'devframe/utils/serve-static'
 import { join, resolve } from 'pathe'
 
-/**
- * The slice of a Vite dev server these plugins touch, deliberately
- * narrower than Vite's real `ViteDevServer` (which carries the module
- * graph, watcher, transform pipeline, …) so a host can hand a plugin
- * anything shaped like this, and a test double only needs to fake two
- * fields. A real `ViteDevServer` satisfies this structurally, so each
- * plugin's `configureServer(server: ViteDevServer)` hook (typed against
- * the real `Plugin` below) is still fully type-safe.
- */
+/** Minimal structural slice of `ViteDevServer` used by devframe Vite plugins. */
 export interface DevframeViteDevServerLike {
   middlewares: {
     use: ((path: string, handler: (req: IncomingMessage, res: ServerResponse, next?: (err?: unknown) => void) => void) => void)
       & ((handler: (req: IncomingMessage, res: ServerResponse, next?: (err?: unknown) => void) => void) => void)
   }
-  /**
-   * Deliberately structural (just the one event these plugins listen for)
-   * rather than `NodeHttpServer`: Vite's real `ViteDevServer.httpServer`
-   * is `http.Server | Http2SecureServer | null`, and `Http2SecureServer`
-   * doesn't satisfy `http.Server`'s full shape.
-   */
+  /** Structural to accept Vite's `http.Server | Http2SecureServer | null`. */
   httpServer?: { once: (event: 'close', listener: () => void) => unknown } | null
 }
 
-/** A devframe Vite plugin: a real Vite `Plugin`, scoped to its `serve`-only hooks. */
+/** Vite `Plugin` for devframe serve-only hooks. */
 export type DevframeVitePlugin = Plugin
 
 export interface DevframeVitePluginOptions {
-  /**
-   * Mount base. Defaults to `def.basePath ?? '/__<id>/'` for this hosted
-   * adapter, so the devframe shares the origin with the host Vite app.
-   *
-   * Relative spellings like `'./'` (common for base-agnostic Nuxt builds)
-   * are normalized to absolute paths so they compose with Vite's connect
-   * router.
-   */
+  /** Mount base (default `def.basePath ?? '/__<id>/'`); relative paths like `'./'` normalize to absolute. */
   base?: string
 }
 
 /**
- * Statically mount a devframe's built SPA (`def.clientAssets`) at
- * `options.base` inside an existing Vite dev server. No RPC server is
- * started; reach for {@link devframeViteBridge} when the mounted UI
- * needs a live RPC/WebSocket connection back to the devframe.
- *
- * Use this when the devframe ships its own pre-built UI and the host
- * only needs to serve it alongside its own app (e.g. a devtools dock
- * whose backend runs elsewhere, or a hub that only wants the static
- * assets).
+ * Statically mount `def.clientAssets` at `options.base` inside a Vite dev
+ * server without starting an RPC server (use {@link devframeViteBridge} for live RPC).
  */
 export function devframeVitePlugin(d: DevframeDefinition, options: DevframeVitePluginOptions = {}): DevframeVitePlugin {
   const base = normalizeMountBase(options.base ?? resolveBasePath(d, 'hosted'))
@@ -70,9 +43,6 @@ export function devframeVitePlugin(d: DevframeDefinition, options: DevframeViteP
     configureServer(server: DevframeViteDevServerLike) {
       if (!distDir)
         return
-      // Remote-assets sources resolve to the locally installed assets
-      // package when present, otherwise to a caching CDN back-proxy, under
-      // the h3 host's `project` storage convention.
       const source = resolveStaticAssetsSource(distDir, join(process.cwd(), 'node_modules', `.${d.id}`, 'devframe'), d.importMetaUrl)
       server.middlewares.use(base, serveStaticNodeMiddleware(typeof source === 'string'
         ? resolve(source)
@@ -82,78 +52,31 @@ export function devframeVitePlugin(d: DevframeDefinition, options: DevframeViteP
 }
 
 export interface DevframeViteBridgeOptions {
-  /**
-   * Mount base. Defaults to `def.basePath ?? '/__<id>/'` for this hosted
-   * adapter, so the devframe shares the origin with the host Vite app.
-   *
-   * Relative spellings like `'./'` (common for base-agnostic Nuxt builds)
-   * are normalized to absolute paths so they compose with Vite's connect
-   * router.
-   */
+  /** Mount base (default `def.basePath ?? '/__<id>/'`); relative paths normalize to absolute. */
   base?: string
-  /**
-   * Pin a side-car port for the RPC socket instead of sharing Vite's
-   * server. Default: share Vite's HTTP server (side-car only when Vite
-   * has none).
-   */
+  /** Pin a side-car WS port instead of sharing Vite's HTTP server. */
   port?: number
-  /** Override the side-car bind host. Default: `def.cli?.host ?? 'localhost'`. */
+  /** Side-car bind host (default `def.cli?.host ?? 'localhost'`). */
   host?: string
   /** Flag bag forwarded to `def.setup(ctx, { flags })`. */
   flags?: Record<string, unknown>
   /**
-   * Whether the bridged devframe runs its own auth gate. The RPC endpoint is
-   * reachable by anything that can open its socket, so it **gates by
-   * default**: when unset, authentication resolves through devframe's
-   * interactive OTP gate (unless the definition's `cli.auth` opts out), and
-   * the bridge prints its code/link banner to stdout. Pass a
-   * {@link DevframeAuthHandler} to install a custom scheme, or `false` to opt
-   * out for a single-user localhost host that owns the trust boundary
-   * another way.
+   * Auth gate for the bridged RPC endpoint: interactive OTP by default (unless
+   * `cli.auth` opts out), custom {@link DevframeAuthHandler}, or `false` for localhost.
    *
-   * @default gated (devframe's interactive OTP, unless `cli.auth` opts out)
+   * @default gated (interactive OTP unless `cli.auth` opts out)
    */
   auth?: boolean | DevframeAuthHandler
-  /**
-   * Expose the bridge's route-based MCP server (Streamable-HTTP) at
-   * `<base>__mcp` (on the Vite app's own origin) and advertise it in the
-   * bridge's `__connection.json`. `undefined` falls through to the `'auto'`
-   * default (mount once the agent surface is non-empty); `false` disables the
-   * route regardless.
-   */
+  /** Route-based MCP endpoint at `<base>__mcp` (default `'auto'`). */
   mcp?: McpSetting
-  /**
-   * Widen the WebSocket origin check beyond devframe's loopback-only
-   * default. A bridge serves the tool same-origin with the host Vite app,
-   * so reaching it from a non-loopback origin (`vite --host`, containers,
-   * Codespaces, tunnels) needs the dev server's own origin allowed. Pass
-   * extra origins, a {@link WsOriginRegistry}, or `false` to disable the
-   * check (safe when the bridge's auth gate owns the trust boundary).
-   * Forwarded verbatim to `initDevframe`.
-   */
+  /** Extra allowed WS origins beyond loopback, or `false` to disable. Forwarded to `initDevframe`. */
   allowedOrigins?: readonly string[] | WsOriginRegistry | false
 }
 
 /**
- * Bridge a devframe's RPC + WebSocket backend into an existing Vite dev
- * server: the host app owns the SPA (`clientAssets` is never mounted), and this
- * plugin serves discovery (`<base>__connection.json`), the WebSocket RPC
- * upgrade (`<base>__ws`, shared on Vite's own HTTP server), and the
- * optional MCP route through {@link initDevframe}'s node middleware, so
- * the host-served SPA can discover the endpoint via `connectDevframe`.
- *
- * The bridge **gates by default** (devframe's interactive OTP unless the
- * definition's `cli.auth` opts out), printing its code/link banner to
- * stdout, so a bridged devframe isn't silently reachable by anything that
- * can open its socket. Pass `options.auth: false` to opt out for a
- * single-user localhost host, or a {@link DevframeAuthHandler} for a
- * custom scheme.
- *
- * Use this when integrating with frameworks that own the SPA (Nuxt, Astro,
- * SolidStart, plain Vite apps). Reach for {@link devframeVitePlugin} instead
- * when the devframe just needs to serve its own pre-built UI with no live
- * backend, or `createCac` (`devframe/adapters/cac`) for the all-in-one
- * `dev` / `build` / `mcp` shell.
+ * Bridge a devframe's RPC/WebSocket backend into a Vite dev server that owns
+ * the SPA (`clientAssets` is not mounted). Serves `__connection.json`, `__ws`,
+ * and optional `__mcp` via {@link initDevframe}. Gates with interactive OTP by default.
  */
 export function devframeViteBridge(d: DevframeDefinition, options: DevframeViteBridgeOptions = {}): DevframeVitePlugin {
   const base = normalizeMountBase(options.base ?? resolveBasePath(d, 'hosted'))

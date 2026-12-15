@@ -4,15 +4,13 @@
 > This devframe is experimental and may change without a major version bump until
 > it stabilizes.
 
-A built-in devframe that surfaces the hub message feed (`ctx.messages`) as a
-portable panel: browse diagnostics and notifications from every mounted tool,
-filter by level / source / category / label, inspect stack traces, element and
-file positions, and jump to the offending file in your editor.
+A built-in devframe that displays the hub message feed (`ctx.messages`) as a
+panel: browse diagnostics and notifications from mounted tools, filter by level,
+source, category, or label, inspect stack traces and file positions, and jump to
+files in your editor.
 
-Ported from the built-in Messages view of
-[`vitejs/devtools`](https://github.com/vitejs/devtools); rebuilt on devframe's
-framework-neutral client (`connectDevframe`) with a Vue + Vite SPA, reading the
-feed through `@devframes/hub`'s `listSince` delta API.
+Built on `connectDevframe` with a Vue + Vite SPA using `@devframes/hub`'s
+`listSince` delta API.
 
 ## Mount into a hub
 

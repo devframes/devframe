@@ -148,11 +148,7 @@ export interface DevframeRpcClient {
    * or failed connection-meta load), or `null` when the connection is healthy.
    */
   readonly connectionError: Error | null
-  /**
-   * The transport this client is actually connected over: `'websocket'`,
-   * `'sse'`, or `'static'`. Reflects the resolution of the `transport`
-   * option against the server's advertisement.
-   */
+  /** Active transport (`'websocket'`, `'sse'`, or `'static'`). */
   readonly transport: 'websocket' | 'sse' | 'static'
   /**
    * The complete connection used by this client, including the metadata source
@@ -603,10 +599,8 @@ export async function getDevframeRpcClient(
   // @ts-expect-error assign to readonly property
   context.rpc = rpc
 
-  // Whether this document is the top-level, unframed page. Only there can a
-  // native `prompt()` actually be shown; a framed plugin (hub dock) instead
-  // waits for a hub-injected/broadcast token to arrive. Accessing
-  // `window.top` cross-origin throws, which itself means we're framed.
+  // True only in a top-level document; framed docks wait for hub-injected/broadcast
+  // tokens instead of showing `prompt()`. Cross-origin `window.top` access throws.
   function isTopLevelUnframed(): boolean {
     try {
       return typeof window !== 'undefined' && window.self === window.top
@@ -616,17 +610,14 @@ export async function getDevframeRpcClient(
     }
   }
 
-  // Last-resort standalone fallback: ask for the one-time code via the
-  // browser's native `prompt()` (zero UI, so devframe stays headless) and
-  // re-prompt on a wrong/expired code until the exchange succeeds or the user
-  // cancels. Cancelling leaves the connection `unauthorized` without nagging.
+  // Headless standalone fallback: request the OTP via native `prompt()` until
+  // trusted or cancelled (cancel leaves status `unauthorized`).
   async function runSimpleAuthPrompt(): Promise<void> {
     if (options.simpleAuth === false || !isTopLevelUnframed())
       return
     if (typeof globalThis.prompt !== 'function')
       return
-    // Make sure the terminal actually shows a code before asking for it; the
-    // server only prints its banner on request.
+    // Request the terminal code banner before prompting.
     await rpc.requestAuthCode().catch(() => {})
     while (!rpc.isTrusted) {
       // eslint-disable-next-line no-alert -- native prompt() is intentional: zero UI keeps devframe headless.

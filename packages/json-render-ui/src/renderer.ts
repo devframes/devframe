@@ -16,18 +16,9 @@ const ProviderC = JSONUIProvider as any
 const RendererC = Renderer as any
 
 /**
- * Render-time isolation, parameterized by the active registry:
- *
- * - An element whose `type` is **not in the registry** (a component this
- *   frontend does not support) is swapped for the reserved *unsupported*
- *   placeholder, which shows the type and a gist of its prop keys. The rest of
- *   the view still renders.
- * - An element whose props fail the base-catalog schema is swapped for the
- *   reserved *error* placeholder, so one bad element is isolated.
- *
- * Both cases emit a `console.warn` (browser-only failures keep `console.*` per
- * the plan; no coded diagnostic). Returns the effective spec (unchanged when
- * every element renders cleanly).
+ * Isolate unsupported component types and invalid base-catalog props by swapping
+ * them for placeholder components with `console.warn`. Returns the spec unchanged
+ * when all elements are valid.
  */
 export function sanitizeSpec(spec: Spec, registry: ComponentRegistry = baseRegistry): Spec {
   let changed = false

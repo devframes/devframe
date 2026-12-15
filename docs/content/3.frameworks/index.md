@@ -5,12 +5,12 @@ navigation:
 description: 'The framework kits (@devframes/vite, @devframes/nuxt, @devframes/next) integrate devframe with a meta-framework''s dev server. Two subpaths:'
 ---
 
-The framework kits ([`@devframes/vite`](/frameworks/vite), [`@devframes/nuxt`](/frameworks/nuxt), [`@devframes/next`](/frameworks/next)) integrate devframe with a meta-framework's dev server. Two **subpaths**:
+The framework kits ([`@devframes/vite`](/frameworks/vite), [`@devframes/nuxt`](/frameworks/nuxt), [`@devframes/next`](/frameworks/next)) integrate devframe with a meta-framework's dev server. Each exposes two subpaths:
 
-| Scope | Subpath | You are… |
+| Scope | Subpath | Purpose |
 |-------|---------|----------|
-| **single** | `.../single` | building & dev-serving a **single devframe's SPA** with that tool |
-| **hub** | `.../hub` | mounting a whole **[hub](/guide/hub)** (many devframes) inside that tool |
+| `single` | `.../single` | Build and dev-serve a single devframe's SPA |
+| `hub` | `.../hub` | Mount a [hub](/guide/hub) (multiple devframes) inside that host framework |
 
 The bare package root throws, pointing to the two subpaths.
 

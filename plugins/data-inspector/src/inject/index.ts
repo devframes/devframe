@@ -1,40 +1,7 @@
 /**
- * Inject the data inspector into a running process: expose that process's
- * registered data sources to an external data-inspector UI.
- *
- * Two ways in:
- *
- * ```ts
- * // 1. explicit, from the target's code: pass sources inline …
- * import { exposeDataInspector } from '@devframes/plugin-data-inspector/inject'
- *
- * await exposeDataInspector({
- *   sources: [{ id: 'app:store', title: 'App store', data: () => store }],
- * })
- *
- * // … or register them separately through the global registry.
- * import { registerDataSource } from '@devframes/plugin-data-inspector/registry'
- * registerDataSource({ id: 'app:store', title: 'App store', data: () => store })
- * await exposeDataInspector()
- * ```
- *
- * ```sh
- * # 2. zero code change: preload the inject entry into any Node process
- * DEVFRAME_DATA_INSPECTOR=1 node --import @devframes/plugin-data-inspector/inject server.js
- * ```
- *
- * On that zero-code path there's nowhere to call `registerDataSource`, so the
- * inject endpoint auto-registers a **`globalThis`** source: assign anything you want to
- * inspect onto the global object (`globalThis.store = store`) and query it
- * live. Opt out with `DEVFRAME_DATA_INSPECTOR_GLOBAL=0`.
- *
- * It binds `127.0.0.1` and requires devframe's trust handshake by
- * default: a random pre-shared token is minted per run, printed to stderr,
- * and written (with the endpoint) to the discovery file
- * `<cwd>/node_modules/.data-inspector/discovery.json`, which
- * `devframe-data-inspector attach` consumes automatically. Connected
- * inspectors run eval-grade queries against live objects in this process, so
- * treat the endpoint like a debugger port.
+ * Expose a Node process's registered data sources to an external data-inspector UI
+ * (either via `exposeDataInspector()` or preloaded via `DEVFRAME_DATA_INSPECTOR=1 node --import`).
+ * Binds `127.0.0.1` with a per-run auth token written to {@link DISCOVERY_FILE}.
  */
 import type { DevframeHost, DevframeNodeContext } from 'devframe'
 import type { DataSourceEntry } from '../node/registry/index'
