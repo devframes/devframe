@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import type { ComponentPublicInstance } from 'vue'
-import { computed, nextTick, ref } from 'vue'
+import {
+  createOTPInputController,
+  OTPInput,
+  OTPInputGroup,
+  OTPInputSlot,
+} from '@ui-sdk/vue/otp-input'
+import { nextTick } from 'vue'
 import { t } from '../../i18n'
 
 const props = withDefaults(defineProps<{
@@ -11,9 +16,9 @@ const props = withDefaults(defineProps<{
   disabled?: boolean
   /** Error state that paints the boxes red and shakes them. */
   invalid?: boolean
-  /** Focus the first box on mount. */
+  /** Focus the input on mount. */
   autofocus?: boolean
-  /** Accessible label for the group. */
+  /** Accessible label for the code input. */
   label?: string
 }>(), {
   length: 6,
@@ -24,176 +29,61 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void
-  /** Emitted once every box is filled. */
+  /** Emitted once every slot is filled. */
   (e: 'complete', value: string): void
 }>()
 
-const boxes = ref<HTMLInputElement[]>([])
+const otpController = createOTPInputController()
 
-/** The code split into exactly `length` slots (empty string for blanks). */
-const digits = computed(() =>
-  Array.from({ length: props.length }, (_, i) => props.modelValue[i] ?? ''),
-)
-
-function setBoxRef(el: Element | ComponentPublicInstance | null, i: number): void {
-  if (el)
-    boxes.value[i] = el as HTMLInputElement
-}
-
-function focusBox(i: number): void {
-  const clamped = Math.max(0, Math.min(props.length - 1, i))
-  nextTick(() => {
-    const el = boxes.value[clamped]
-    el?.focus()
-    el?.select()
-  })
-}
-
-function commit(next: string): void {
-  const clean = next.replace(/\D/g, '').slice(0, props.length)
-  if (clean !== props.modelValue)
-    emit('update:modelValue', clean)
-  if (clean.length === props.length)
-    emit('complete', clean)
-}
-
-/** Overwrite slots starting at `from` with `chars`; returns the next index. */
-function fillFrom(from: number, chars: string): number {
-  const arr = digits.value.slice()
-  let idx = from
-  for (const c of chars) {
-    if (idx >= props.length)
-      break
-    arr[idx] = c
-    idx++
-  }
-  commit(arr.join(''))
-  return idx
-}
-
-function onInput(i: number, event: Event): void {
-  const el = event.target as HTMLInputElement
-  const raw = el.value.replace(/\D/g, '')
-  if (!raw) {
-    const arr = digits.value.slice()
-    arr[i] = ''
-    commit(arr.join(''))
-    return
-  }
-  // Multiple chars can arrive at once (autofill / fast typing), so spread them.
-  const next = fillFrom(i, raw)
-  focusBox(next)
-}
-
-function onKeydown(i: number, event: KeyboardEvent): void {
-  switch (event.key) {
-    case 'Backspace': {
-      event.preventDefault()
-      const arr = digits.value.slice()
-      if (arr[i]) {
-        arr[i] = ''
-        commit(arr.join(''))
-      }
-      else if (i > 0) {
-        arr[i - 1] = ''
-        commit(arr.join(''))
-        focusBox(i - 1)
-      }
-      break
-    }
-    case 'Delete': {
-      event.preventDefault()
-      const arr = digits.value.slice()
-      arr[i] = ''
-      commit(arr.join(''))
-      break
-    }
-    case 'ArrowLeft':
-      event.preventDefault()
-      focusBox(i - 1)
-      break
-    case 'ArrowRight':
-      event.preventDefault()
-      focusBox(i + 1)
-      break
-    case 'Home':
-      event.preventDefault()
-      focusBox(0)
-      break
-    case 'End':
-      event.preventDefault()
-      focusBox(props.length - 1)
-      break
-  }
-}
-
-function onPaste(i: number, event: ClipboardEvent): void {
-  event.preventDefault()
-  const text = (event.clipboardData?.getData('text') ?? '').replace(/\D/g, '')
-  if (!text)
-    return
-  const next = fillFrom(i, text.slice(0, props.length - i))
-  focusBox(next)
-}
-
-function onFocus(event: FocusEvent): void {
-  ;(event.target as HTMLInputElement).select()
-}
-
-function boxClass(i: number): string {
-  if (props.invalid)
-    return 'border-red-500/70 text-red-500'
-  if (digits.value[i])
-    return 'border-primary-400/60 dark:border-primary-400/50'
-  return 'border-base'
+function onValueChange(value: string): void {
+  if (value !== props.modelValue)
+    emit('update:modelValue', value)
 }
 
 defineExpose({
-  /** Focus the first empty box (or the last one when full). */
   focus() {
-    // Look up the target on the next tick: callers can change the model
-    // right before calling `focus()` (a failed attempt clears the code),
-    // and the new prop value only arrives on re-render.
+    // Callers can clear the model or re-enable the input right before calling
+    // `focus()`, so wait for the re-render before moving focus.
     nextTick(() => {
-      const firstEmpty = digits.value.findIndex(d => !d)
-      focusBox(firstEmpty === -1
-        ? props.length - 1
-        : firstEmpty)
+      otpController.focus()
     })
   },
 })
 </script>
 
 <template>
-  <div
-    role="group"
+  <OTPInput
+    :value="modelValue"
+    :max-length="length"
+    pattern="digits"
+    input-mode="numeric"
+    auto-complete="one-time-code"
+    :disabled="disabled"
+    :autofocus="autofocus"
     :aria-label="label ?? t('auth.otpGroupLabel')"
-    class="flex items-center justify-center gap-2 sm:gap-2.5"
+    :aria-invalid="invalid || undefined"
+    :controller="otpController"
+    class="inline-flex justify-center"
     :class="invalid ? 'devframes-shake' : ''"
+    @value-change="onValueChange"
+    @value-commit="value => emit('complete', value)"
   >
-    <input
-      v-for="(digit, i) in digits"
-      :key="i"
-      :ref="el => setBoxRef(el, i)"
-      :value="digit"
-      type="text"
-      inputmode="numeric"
-      autocomplete="one-time-code"
-      data-1p-ignore
-      data-lpignore="true"
-      data-bwignore="true"
-      data-form-type="other"
-      :autofocus="autofocus && i === 0"
-      :aria-label="t('auth.otpDigit', { index: i + 1, length })"
-      :aria-invalid="invalid || undefined"
-      :disabled="disabled"
-      maxlength="1"
-      class="w-11 h-14 text-center text-2xl font-mono tabular-nums font-medium rounded-xl border bg-base color-base caret-primary-500 outline-none transition-all duration-150 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/25 disabled:op40 disabled:pointer-events-none"
-      :class="boxClass(i)"
-      @input="onInput(i, $event)"
-      @keydown="onKeydown(i, $event)"
-      @paste="onPaste(i, $event)"
-      @focus="onFocus"
-    >
-  </div>
+    <OTPInputGroup class="flex items-center justify-center gap-2 sm:gap-2.5">
+      <OTPInputSlot
+        v-for="i in length"
+        :key="i - 1"
+        v-slot="{ state }"
+        :index="i - 1"
+        class="relative flex items-center justify-center w-11 h-14 text-2xl font-mono tabular-nums font-medium rounded-xl border bg-base color-base transition-all duration-150 select-none data-[filled]:border-primary-400/60 dark:data-[filled]:border-primary-400/50 data-[active]:border-primary-500 data-[active]:ring-3 data-[active]:ring-primary-500/25 data-[disabled]:op40 data-[disabled]:pointer-events-none"
+        :class="invalid ? 'border-red-500/70 text-red-500' : 'border-base'"
+      >
+        <span v-if="state.char">{{ state.char }}</span>
+        <span
+          v-else-if="state.hasFakeCaret"
+          aria-hidden="true"
+          class="devframes-otp-caret w-0.5 h-6 bg-primary-500 rounded-full"
+        />
+      </OTPInputSlot>
+    </OTPInputGroup>
+  </OTPInput>
 </template>

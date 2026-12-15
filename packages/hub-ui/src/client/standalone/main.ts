@@ -1,5 +1,6 @@
 import type { DockSessionStorage } from '@devframes/hub/client'
 import { getDevframeRpcClient, setDevframeClientContext } from '@devframes/hub/client'
+import { createAgent, registerTools } from '@ui-sdk/vue/agent'
 import { useSessionStorage } from '@vueuse/core'
 import { watchEffect } from 'vue'
 import { applyDocumentHead, applyPrimaryColor, setBranding, useBrandingBackground } from '../state/branding'
@@ -7,6 +8,21 @@ import { isDark } from '../state/color-mode'
 import { DEFAULT_DOCK_SESSION_STORE } from '../state/docks'
 import { setupLocale } from '../state/locale'
 import { applyViewerBackground } from './viewer-background'
+
+// Standalone owns the page, so register the ui-sdk agent bridge and WebMCP
+// tools before mounting (embedded mode skips this to avoid colliding with a
+// host app's own `document.modelContext`).
+const agent = createAgent({
+  allow: step => !step.confirm,
+})
+const unregisterTools = typeof document !== 'undefined'
+  ? registerTools(agent, {
+      allow: () => true,
+    })
+  : () => {}
+import.meta.hot?.dispose(() => {
+  unregisterTools()
+})
 
 // The standalone viewer: a vanilla shell served at the hub base itself
 // (`DevframeHubUi.viewer`): resolve the shared connection, build the docks

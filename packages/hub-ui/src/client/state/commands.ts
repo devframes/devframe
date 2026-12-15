@@ -206,6 +206,10 @@ function createShortcutHandler(
     // the panel; arrows move between items).
     if (path.some(target => (target as Element).classList?.contains('devframes-dock-menu')))
       return
+    // Open ui-sdk popovers (Select, Confirm, shortcut editor) own Escape so
+    // dismissing the popup does not also close the dock panel behind it.
+    if (e.key === 'Escape' && path.some(target => (target as Element).hasAttribute?.('popover') && (target as Element).hasAttribute?.('data-open')))
+      return
 
     const pressed = normalizeKeyEvent(e)
     if (!pressed || pressed === 'Mod' || pressed === 'Shift' || pressed === 'Alt')
