@@ -231,6 +231,8 @@ function goToCrumb(index: number) {
 }
 
 function onKeyDown(e: KeyboardEvent) {
+  if (e.isComposing)
+    return
   if (e.key === 'Backspace' && !search.value && (breadcrumb.value.length > 0 || dynamicItems.value)) {
     e.preventDefault()
     goBack()
@@ -238,7 +240,7 @@ function onKeyDown(e: KeyboardEvent) {
 }
 
 function onGlobalKeyDown(e: KeyboardEvent) {
-  if (!show.value)
+  if (!show.value || e.isComposing)
     return
 
   switch (e.key) {
@@ -251,8 +253,6 @@ function onGlobalKeyDown(e: KeyboardEvent) {
       break
 
     case 'Enter': {
-      if (e.isComposing)
-        return
       const item = filtered.value[selectedIndex.value]
       if (item) {
         e.preventDefault()
