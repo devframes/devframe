@@ -5,7 +5,9 @@ import type { DevframeAuthHandler } from './auth'
 import type { RpcFunctionsHostImpl } from './host-functions'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createRpcServer } from 'devframe/rpc/server'
-import { getRpcHandler, getRpcResolvedSetupResult } from '../rpc/handler'
+import { diagnostics as rpcDiagnostics } from '../rpc/diagnostics'
+import { getRpcCachedSetupResult, getRpcResolvedSetupResult } from '../rpc/handler'
+import { validateRpcArgsFast, validateRpcReturnFast } from '../rpc/validate-io'
 import { diagnostics } from './diagnostics'
 
 export interface CreateContextRpcServerOptions {
@@ -75,6 +77,81 @@ export function createContextRpcServer(options: CreateContextRpcServerOptions): 
     }
   }
 
+  // Cache per-peer session objects and bound dispatchers so hot RPC calls
+  // avoid per-call closure/object/Promise allocations. Keying by `definition`
+  // identity means `rpcHost.update()` naturally invalidates stale wrappers.
+  const peerSessions = new WeakMap<object, DevframeNodeRpcSession>()
+  const peerDispatchCache = new WeakMap<object, WeakMap<object, (...args: any[]) => any>>()
+
+  function getSession(rpc: any): DevframeNodeRpcSession {
+    let session = peerSessions.get(rpc)
+    if (!session) {
+      session = { rpc, meta: rpc.$meta as DevframeNodeRpcSessionMeta }
+      peerSessions.set(rpc, session)
+    }
+    return session
+  }
+
+  function buildInvoker(
+    session: DevframeNodeRpcSession,
+    definition: NonNullable<ReturnType<typeof rpcHost.definitions.get>>,
+    inner: (...args: any[]) => any,
+  ): (this: any, ...args: any[]) => any {
+    const argsSchema = definition.args
+    const returnSchema = definition.returns
+
+    if (!argsSchema && !returnSchema) {
+      return function (this: any, ...args: any[]) {
+        return asyncStorage.run(session, () => inner.apply(this, args))
+      }
+    }
+
+    const invokeAndValidateReturn = (thisArg: any, args: any[]) => {
+      // Enter the session scope after argument validation, since
+      // WebContainer does not preserve it across awaits.
+      const output = asyncStorage.run(session, () => inner.apply(thisArg, args))
+      if (!returnSchema)
+        return output
+      if (output && typeof (output as PromiseLike<unknown>).then === 'function') {
+        return (output as Promise<unknown>).then(resolved =>
+          validateRpcReturnFast(definition.name, returnSchema, resolved),
+        )
+      }
+      return validateRpcReturnFast(definition.name, returnSchema, output)
+    }
+
+    return function (this: any, ...args: any[]) {
+      const argsPending = validateRpcArgsFast(definition.name, argsSchema, args)
+      if (argsPending)
+        return argsPending.then(() => invokeAndValidateReturn(this, args))
+      return invokeAndValidateReturn(this, args)
+    }
+  }
+
+  function cacheDispatcher(
+    rpc: any,
+    name: string,
+    definition: NonNullable<ReturnType<typeof rpcHost.definitions.get>>,
+    inner: (...args: any[]) => any,
+  ): { invoke: (this: any, ...args: any[]) => any, dispatcher: (...args: any[]) => any } {
+    const session = getSession(rpc)
+    const invoke = buildInvoker(session, definition, inner)
+    const dispatcher = effectiveAuthorize
+      ? function (this: any, ...args: any[]) {
+        if (!effectiveAuthorize(name, session))
+          throw diagnostics.DF0036({ name })
+        return invoke.apply(this, args)
+      }
+      : invoke
+    let defCache = peerDispatchCache.get(rpc)
+    if (!defCache) {
+      defCache = new WeakMap()
+      peerDispatchCache.set(rpc, defCache)
+    }
+    defCache.set(definition, dispatcher)
+    return { invoke, dispatcher }
+  }
+
   const rpcGroup = createRpcServer<DevframeRpcClientFunctions, DevframeRpcServerFunctions>(
     // The resolver below loads handlers from their definitions.
     {} as DevframeRpcServerFunctions,
@@ -100,21 +177,26 @@ export function createContextRpcServer(options: CreateContextRpcServerOptions): 
           const definition = rpcHost.definitions.get(name)
           if (!definition)
             return undefined
-          return async function (this: any, ...args) {
-            const meta = rpc.$meta as DevframeNodeRpcSessionMeta
-            if (effectiveAuthorize && !effectiveAuthorize(name, { meta, rpc: rpc as any }))
+
+          const cached = peerDispatchCache.get(rpc)?.get(definition)
+          if (cached)
+            return cached
+
+          const inner = definition.handler
+            ?? getRpcCachedSetupResult(definition, context)?.handler
+          if (inner)
+            return cacheDispatcher(rpc, name, definition, inner).dispatcher
+
+          // Cold path: `definition.setup` hasn't settled yet. Once it settles,
+          // cache the fast dispatcher for all subsequent calls.
+          return async function (this: any, ...args: any[]) {
+            const session = getSession(rpc)
+            if (effectiveAuthorize && !effectiveAuthorize(name, session))
               throw diagnostics.DF0036({ name })
-            const inner = definition.handler
-              ?? (await getRpcResolvedSetupResult(definition, context)).handler
-            const handler = await getRpcHandler(inner
-              ? {
-                  ...definition,
-                  // Enter the session scope after argument validation, since
-                  // WebContainer does not preserve it across awaits.
-                  handler: (...handlerArgs) => asyncStorage.run({ rpc, meta }, () => inner.apply(this, handlerArgs)),
-                }
-              : definition, context)
-            return handler(...args)
+            const result = await getRpcResolvedSetupResult(definition, context)
+            if (!result.handler)
+              throw rpcDiagnostics.DF0024({ name: definition.name })
+            return cacheDispatcher(rpc, name, definition, result.handler).invoke.apply(this, args)
           }
         },
       },

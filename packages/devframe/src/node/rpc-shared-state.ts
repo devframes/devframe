@@ -22,7 +22,8 @@ export function createRpcSharedStateServerHost(
     offs.push(
       state.on('updated', (fullState, patches, syncId) => {
         if (patches) {
-          debug('patch', { key, syncId })
+          if (debug.enabled)
+            debug('patch', { key, syncId })
           rpc.broadcast({
             method: DEVFRAME_EVENTS.broadcast.clientStatePatch,
             args: [key, patches, syncId],
@@ -30,7 +31,8 @@ export function createRpcSharedStateServerHost(
           })
         }
         else {
-          debug('updated', { key, syncId })
+          if (debug.enabled)
+            debug('updated', { key, syncId })
           rpc.broadcast({
             method: DEVFRAME_EVENTS.broadcast.clientStateUpdated,
             args: [key, fullState, syncId],
@@ -111,7 +113,8 @@ export function createRpcSharedStateServerHost(
       const session = rpc.getCurrentRpcSession()
       if (!session)
         return
-      debugSubscribe('subscribe', { key, session: session.meta.id })
+      if (debugSubscribe.enabled)
+        debugSubscribe('subscribe', { key, session: session.meta.id })
       session.meta.subscribedStates.add(key)
     },
   })

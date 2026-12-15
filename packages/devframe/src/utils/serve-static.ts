@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web'
 import type { RemoteAssetsErrorMessage, RemoteAssetsStore } from '../types/remote-assets'
 import { createReadStream } from 'node:fs'
-import { realpath, stat } from 'node:fs/promises'
+import { readFile, realpath, stat } from 'node:fs/promises'
 import { Readable } from 'node:stream'
 import { defineHandler, H3 } from 'h3'
 import { lookup } from 'mrmime'
@@ -30,6 +30,8 @@ interface ResolvedFile {
 }
 
 const HTML_EXTENSIONS = ['.html', '.htm']
+/** Files up to 256 KiB are read in one shot rather than wrapped in a Node→Web stream pair. */
+const DIRECT_READ_THRESHOLD = 256 * 1024
 
 /**
  * The canonical (symlink-resolved) served root, falling back to the lexical
@@ -41,17 +43,28 @@ async function canonicalRoot(absDir: string): Promise<string> {
 }
 
 /**
- * Stat a candidate file, confirming its canonical target stays inside the
- * canonical served root; a symlink inside the root can only resolve to a
- * file still within it; one escaping the root reads as a miss, not a leak.
+ * Verify a stat'd file's canonical target stays inside the canonical served
+ * root; a symlink inside the root can only resolve to a file still within it;
+ * one escaping the root reads as a miss, not a leak.
  */
+async function verifyFile(abs: string, size: number, mtime: Date, realRoot: string): Promise<ResolvedFile | null> {
+  try {
+    const real = normalize(await realpath(abs))
+    if (real !== realRoot && !real.startsWith(realRoot + sep))
+      return null
+    return { abs, size, mtime }
+  }
+  catch {
+    return null
+  }
+}
+
 async function statFile(abs: string, realRoot: string): Promise<ResolvedFile | null> {
   try {
     const s = await stat(abs)
-    const real = normalize(await realpath(abs))
-    if (!s.isFile() || (real !== realRoot && !real.startsWith(realRoot + sep)))
+    if (!s.isFile())
       return null
-    return { abs, size: s.size, mtime: s.mtime }
+    return await verifyFile(abs, s.size, s.mtime, realRoot)
   }
   catch {
     return null
@@ -75,18 +88,10 @@ function cleanUrlPath(urlPath: string): string | null {
 }
 
 async function resolveDirectoryIndex(abs: string, realRoot: string, indexNames: string[]): Promise<ResolvedFile | null> {
-  try {
-    const s = await stat(abs)
-    if (s.isDirectory()) {
-      for (const name of indexNames) {
-        const candidate = await statFile(join(abs, name), realRoot)
-        if (candidate)
-          return candidate
-      }
-    }
-  }
-  catch {
-    // not found / not a directory; continue
+  for (const name of indexNames) {
+    const candidate = await statFile(join(abs, name), realRoot)
+    if (candidate)
+      return candidate
   }
   return null
 }
@@ -122,13 +127,24 @@ async function resolveTarget(
   if (abs !== absDir && !abs.startsWith(absDir + sep))
     return null
 
-  const direct = await statFile(abs, realRoot)
-  if (direct)
-    return direct
-
-  const indexed = await resolveDirectoryIndex(abs, realRoot, indexNames)
-  if (indexed)
-    return indexed
+  // Single stat covers direct files, directories (index lookup), and misses
+  // without re-statting the same path a second time.
+  try {
+    const s = await stat(abs)
+    if (s.isFile()) {
+      const direct = await verifyFile(abs, s.size, s.mtime, realRoot)
+      if (direct)
+        return direct
+    }
+    else if (s.isDirectory()) {
+      const indexed = await resolveDirectoryIndex(abs, realRoot, indexNames)
+      if (indexed)
+        return indexed
+    }
+  }
+  catch {
+    // not found; continue to extension & SPA fallback checks
+  }
 
   const htmlExt = await resolveHtmlExtension(abs, cleaned, realRoot)
   if (htmlExt)
@@ -153,18 +169,18 @@ function contentTypeFor(abs: string): string {
   return type
 }
 
-function staticHeadersFor(file: ResolvedFile): Record<string, string> {
-  return {
-    'Content-Type': contentTypeFor(file.abs),
-    'Content-Length': String(file.size),
-    'Last-Modified': file.mtime.toUTCString(),
-    'Cache-Control': 'no-store',
-  }
+function applyStaticHeadersToHeaders(headers: Headers, file: ResolvedFile): void {
+  headers.set('Content-Type', contentTypeFor(file.abs))
+  headers.set('Content-Length', String(file.size))
+  headers.set('Last-Modified', file.mtime.toUTCString())
+  headers.set('Cache-Control', 'no-store')
 }
 
 function applyStaticHeadersToNode(res: ServerResponse, file: ResolvedFile): void {
-  for (const [k, v] of Object.entries(staticHeadersFor(file)))
-    res.setHeader(k, v)
+  res.setHeader('Content-Type', contentTypeFor(file.abs))
+  res.setHeader('Content-Length', String(file.size))
+  res.setHeader('Last-Modified', file.mtime.toUTCString())
+  res.setHeader('Cache-Control', 'no-store')
 }
 
 interface NormalizedOptions {
@@ -257,10 +273,11 @@ export function serveStaticHandler(
       event.res.status = 404
       return ''
     }
-    for (const [k, v] of Object.entries(staticHeadersFor(file)))
-      event.res.headers.set(k, v)
+    applyStaticHeadersToHeaders(event.res.headers, file)
     if (method === 'HEAD')
       return ''
+    if (file.size <= DIRECT_READ_THRESHOLD)
+      return await readFile(file.abs)
     return Readable.toWeb(createReadStream(file.abs)) as ReadableStream
   })
 }
