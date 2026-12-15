@@ -30,7 +30,7 @@ const test = base.extend<{
           id: 'test:count',
           title: 'Count invocations',
           keybindings: [
-            { key: 'Mod+K' },
+            { key: 'Alt+Shift+C' },
           ],
           handler: () => ++calls,
         })
@@ -76,7 +76,7 @@ const test = base.extend<{
   },
 })
 
-test('opens the palette once from Messages when another command shares its shortcut', async ({ page, viewer }) => {
+test('forwards hub shortcuts from same-origin iframe panels while leaving focused inputs alone', async ({ page, viewer }) => {
   const { hub, origin, checkpoints, count } = viewer
   await page.goto(origin + hub.base)
   await page.getByRole('button', { name: 'Messages', exact: true }).click()
@@ -87,22 +87,25 @@ test('opens the palette once from Messages when another command shares its short
   const palette = page.getByPlaceholder('Type a command...')
   await expect(palette).toBeFocused()
 
-  // The repeat reaches the focused palette. A fresh press goes through the normal command order.
+  // Holding the shortcut does not re-trigger or close the palette.
   await page.keyboard.down('k')
   await page.keyboard.up('k')
   await page.keyboard.up('ControlOrMeta')
   await expect(palette).toBeFocused()
-  await page.keyboard.press('F8')
-  await expect.poll(() => checkpoints).toEqual([0])
-  await page.keyboard.press('ControlOrMeta+k')
-  await page.keyboard.press('F8')
-  await expect.poll(() => checkpoints).toEqual([0, 1])
   await page.keyboard.press('Escape')
   await expect(palette).toBeHidden()
 
+  // General hub shortcuts also forward from non-editable iframe targets.
+  await panel.getByText('Build complete', { exact: true }).click()
+  await page.keyboard.press('Alt+Shift+c')
+  await page.keyboard.press('F8')
+  await expect.poll(() => checkpoints).toEqual([1])
+
+  // Focused inputs inside the iframe keep their own keystrokes.
   const search = panel.getByRole('searchbox')
   await search.click()
   await page.keyboard.press('ControlOrMeta+k')
+  await page.keyboard.press('Alt+Shift+c')
   await expect(search).toBeFocused()
   await expect(palette).toBeHidden()
   expect(count()).toBe(1)

@@ -9,7 +9,7 @@ import { DEVFRAME_REMOTE_ASSETS_ERROR_MESSAGE_TYPE } from '@devframes/hub/consta
 import { useEventListener } from '@vueuse/core'
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watchEffect } from 'vue'
 import { t } from '../../i18n'
-import { handleMessagesPaletteShortcut } from '../../state/commands'
+import { handleIframeShortcut } from '../../state/commands'
 import { localizeTitle } from '../../state/locale'
 import { useSettings } from '../../state/settings-defaults'
 import ViewAssetsError from './ViewAssetsError.vue'
@@ -214,11 +214,11 @@ function openExternally() {
   catch {}
 }
 
-// A click on a message or its heading leaves focus on the panel document's body.
-// Keep keystrokes on focused controls, such as the search field, inside the panel.
-const messagesBody = shallowRef<HTMLElement | null>(null)
-useEventListener(messagesBody, ['keydown', 'keyup'], (event) => {
-  handleMessagesPaletteShortcut(event, props.context.commands)
+// Forward unhandled bubble-phase shortcuts from same-origin iframe documents
+// so hub bindings (like Mod+K) remain reachable when a panel holds focus.
+const iframeDoc = shallowRef<Document | null>(null)
+useEventListener(iframeDoc, 'keydown', (event) => {
+  handleIframeShortcut(event, props.context.commands)
 })
 
 let mountedTarget: HTMLDivElement | null = null
@@ -278,15 +278,17 @@ onMounted(() => {
   })
 
   // Listen for iframe load events
-  function bindMessagesBody() {
-    const body = iframe.contentDocument?.body
-    messagesBody.value = body?.id === 'devframes-messages'
-      ? body
-      : null
+  function bindIframeShortcuts() {
+    try {
+      iframeDoc.value = iframe.contentDocument
+    }
+    catch {
+      iframeDoc.value = null
+    }
   }
-  bindMessagesBody()
+  bindIframeShortcuts()
   onIframeLoad = () => {
-    bindMessagesBody()
+    bindIframeShortcuts()
     isIframeLoading.value = false
   }
   iframe.addEventListener('load', onIframeLoad)

@@ -4,14 +4,14 @@ import type { SharedState } from 'devframe/utils/shared-state'
 import type { WhenContext } from 'devframe/utils/when'
 import type { ShallowRef } from 'vue'
 import { evaluateWhen } from 'devframe/utils/when'
-import { computed, markRaw, reactive, ref, watch } from 'vue'
-import { TOGGLE_PALETTE_COMMAND_ID } from '../constants'
+import { computed, markRaw, reactive, ref, toRaw, watch } from 'vue'
 import { sharedStateToRef } from './docks'
 import { collectAllKeybindings, filterCommandsByWhen, findCommandDeep, normalizeKeyEvent } from './keybindings'
 import { localizeCommand } from './locale'
 import { useDockPopupWindow, useIsDockPopupOpen } from './popup'
 
 const commandsContextByRpc = new WeakMap<DevframeRpcClient, CommandsContext>()
+const shortcutHandlerByContext = new WeakMap<object, (event: KeyboardEvent) => void>()
 
 export async function createCommandsContext(
   clientType: 'embedded' | 'standalone',
@@ -121,9 +121,11 @@ export async function createCommandsContext(
     return cmd?.keybindings ?? []
   }
 
+  const handleShortcut = createShortcutHandler(getWhenContext, commands, getKeybindings, execute)
+
   // Keyboard shortcut listener
   if (typeof window !== 'undefined') {
-    setupShortcutListener(getWhenContext, commands, getKeybindings, execute)
+    setupShortcutListener(handleShortcut)
   }
 
   const commandsContext: CommandsContext = reactive({
@@ -138,63 +140,62 @@ export async function createCommandsContext(
     openPalette,
   })
 
+  shortcutHandlerByContext.set(toRaw(commandsContext), handleShortcut)
   commandsContextByRpc.set(rpc, commandsContext)
   return commandsContext
 }
 
-// The key that opened the palette can keep repeating after focus moves out of Messages.
-const heldMessagesKey = new WeakMap<EventTarget, string>()
+// --- Shortcut system ---
 
-// A release or a fresh press can reach either Messages or the viewer.
-function updateHeldMessagesKey(host: EventTarget, event: KeyboardEvent): boolean {
-  if (heldMessagesKey.get(host) !== (event.code || event.key))
-    return false
-  if (event.type === 'keydown' && event.repeat)
-    return true
-  heldMessagesKey.delete(host)
-  return false
+function isEditableTarget(event: KeyboardEvent): boolean {
+  const path = typeof event.composedPath === 'function'
+    ? event.composedPath()
+    : [event.target]
+  return path.some((target) => {
+    if (!target || typeof target !== 'object')
+      return false
+    const el = target as Partial<HTMLElement>
+    if (el.isContentEditable)
+      return true
+    const tag = typeof el.tagName === 'string'
+      ? el.tagName.toUpperCase()
+      : ''
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
+  })
 }
 
-export function handleMessagesPaletteShortcut(event: KeyboardEvent, commands: CommandsContext) {
-  const host = event.view?.parent
-  if (!event.isTrusted || !host)
+/**
+ * Forward unhandled bubble-phase keydowns from a same-origin iframe document
+ * to the hub's shortcut handler, leaving editable controls and iframe-handled
+ * keys (e.g. `preventDefault()` from Terminals or editors) untouched.
+ */
+export function handleIframeShortcut(event: KeyboardEvent, commands: CommandsContext): void {
+  if (event.defaultPrevented || event.isComposing || isEditableTarget(event))
     return
-  if (updateHeldMessagesKey(host, event) || event.type !== 'keydown' || event.defaultPrevented || event.isComposing || event.repeat || event.target !== event.currentTarget)
-    return
-  const pressed = normalizeKeyEvent(event)
-  if (!commands.getKeybindings(TOGGLE_PALETTE_COMMAND_ID).some(binding => binding.key === pressed))
-    return
-
-  event.preventDefault()
-  heldMessagesKey.set(host, event.code || event.key)
-  commands.execute(TOGGLE_PALETTE_COMMAND_ID).catch(console.error)
+  shortcutHandlerByContext.get(toRaw(commands))?.(event)
 }
 
-function setupShortcutListener(
+function createShortcutHandler(
   getWhenContext: () => WhenContext,
   commands: { value: DevframeCommandEntry[] },
   getKeybindings: (id: string) => DevframeCommandKeybinding[],
   execute: (id: string, ...args: any[]) => Promise<unknown>,
 ) {
-  const handler = (e: KeyboardEvent) => {
-    const host = e.currentTarget
-    if (host && updateHeldMessagesKey(host, e)) {
-      e.preventDefault()
-      // The embedded dock visibility shortcut also listens on this window.
-      e.stopImmediatePropagation()
-      return
-    }
-    if (e.type === 'keyup')
+  return (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.isComposing)
       return
 
     // Let the shortcut editor record keys without executing their commands.
     // composedPath reaches the input through shadow DOM; structural checks also
     // work for elements belonging to the popup window's realm.
-    if (e.composedPath().some(target => (target as Element).classList?.contains('shortcut-key-input')))
+    const path = typeof e.composedPath === 'function'
+      ? e.composedPath()
+      : []
+    if (path.some(target => (target as Element).classList?.contains('shortcut-key-input')))
       return
     // An open dock context menu owns its keys (Escape closes the menu, not
     // the panel; arrows move between items).
-    if (e.composedPath().some(target => (target as Element).classList?.contains('devframes-dock-menu')))
+    if (path.some(target => (target as Element).classList?.contains('devframes-dock-menu')))
       return
 
     const pressed = normalizeKeyEvent(e)
@@ -214,29 +215,22 @@ function setupShortcutListener(
 
       e.preventDefault()
       e.stopPropagation()
-      execute(id).catch(console.error)
+      if (!e.repeat)
+        execute(id).catch(console.error)
       return
     }
   }
+}
 
+function setupShortcutListener(handler: (e: KeyboardEvent) => void) {
   // Attach to the host window. This covers embedded (shadow DOM) mode and the
   // host page while a popup is open.
-  function listen(host: Window) {
-    // Another document can receive both the release and the next press.
-    const onBlur = () => heldMessagesKey.delete(host)
-    host.addEventListener('blur', onBlur)
-    host.addEventListener('keydown', handler, true)
-    host.addEventListener('keyup', handler, true)
-    return () => {
-      onBlur()
-      host.removeEventListener('blur', onBlur)
-      host.removeEventListener('keydown', handler, true)
-      host.removeEventListener('keyup', handler, true)
-    }
-  }
-  listen(window)
+  window.addEventListener('keydown', handler, { capture: true })
+
   watch(useDockPopupWindow(), (popup, _, onCleanup) => {
-    if (popup)
-      onCleanup(listen(popup))
+    if (!popup)
+      return
+    popup.addEventListener('keydown', handler, { capture: true })
+    onCleanup(() => popup.removeEventListener('keydown', handler, { capture: true }))
   })
 }

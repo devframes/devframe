@@ -4,7 +4,7 @@ import { DEFAULT_STATE_USER_SETTINGS, HUB_EVENTS } from '@devframes/hub/constant
 import { createSharedState } from 'devframe/utils/shared-state'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, shallowRef } from 'vue'
-import { createCommandsContext } from './commands'
+import { createCommandsContext, handleIframeShortcut } from './commands'
 import { isMac } from './keybindings'
 import { useDockPopupWindow } from './popup'
 
@@ -167,5 +167,119 @@ describe('command shortcut eligibility', () => {
     expect(openPalette).toHaveBeenCalledOnce()
     await context.execute(command.id, 'src/main.ts')
     expect(call).toHaveBeenCalledExactlyOnceWith(HUB_EVENTS.rpc.commandsExecute, command.id, 'src/main.ts')
+  })
+})
+
+describe('same-origin iframe shortcut forwarding', () => {
+  async function setup() {
+    const window = new EventTarget()
+    vi.stubGlobal('window', window)
+    // eslint-disable-next-line slop/no-chained-type-assertions -- only sharedState is read while creating the command context fixture.
+    const rpc = {
+      sharedState: {
+        get: async () => createSharedState({ initialValue: [] }),
+      },
+    } as unknown as DevframeRpcClient
+    const settings = createSharedState<DevframeDocksUserSettings>({
+      initialValue: DEFAULT_STATE_USER_SETTINGS(),
+    })
+    const context = await createCommandsContext('standalone', rpc, settings)
+    const action = vi.fn()
+    context.register({
+      id: 'test:palette',
+      source: 'client',
+      title: 'Palette',
+      keybindings: [
+        { key: 'Mod+K' },
+      ],
+      action,
+    })
+    return { context, action, settings, window }
+  }
+
+  function createKeyEvent(options: {
+    target?: object
+    path?: object[]
+    defaultPrevented?: boolean
+    isComposing?: boolean
+    repeat?: boolean
+  } = {}) {
+    const target = options.target ?? { tagName: 'BODY' }
+    const path = options.path ?? [target]
+    // eslint-disable-next-line slop/no-chained-type-assertions -- Node has no KeyboardEvent; this fixture supplies the fields the shortcut handler reads.
+    const event = Object.assign(new Event('keydown', { cancelable: true }), {
+      key: 'k',
+      metaKey: isMac,
+      ctrlKey: !isMac,
+      altKey: false,
+      shiftKey: false,
+      isComposing: options.isComposing ?? false,
+      repeat: options.repeat ?? false,
+      composedPath: () => path,
+      stopPropagation: vi.fn(),
+    }) as unknown as KeyboardEvent
+    Object.defineProperty(event, 'target', { value: target })
+    if (options.defaultPrevented)
+      event.preventDefault()
+    return event
+  }
+
+  it('forwards unhandled shortcuts from non-editable iframe targets', async () => {
+    const { context, action } = await setup()
+    const event = createKeyEvent({
+      target: { tagName: 'DIV' },
+    })
+    handleIframeShortcut(event, context)
+    expect(action).toHaveBeenCalledOnce()
+    expect(event.defaultPrevented).toBe(true)
+    expect(event.stopPropagation).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    [
+      'INPUT',
+      { tagName: 'INPUT' },
+    ],
+    [
+      'TEXTAREA',
+      { tagName: 'TEXTAREA' },
+    ],
+    [
+      'SELECT',
+      { tagName: 'SELECT' },
+    ],
+    [
+      'contenteditable',
+      { tagName: 'DIV', isContentEditable: true },
+    ],
+  ])('leaves shortcuts untouched when focus is inside %s', async (_, target) => {
+    const { context, action } = await setup()
+    const event = createKeyEvent({
+      target,
+      path: [
+        target,
+        { tagName: 'BODY' },
+      ],
+    })
+    handleIframeShortcut(event, context)
+    expect(action).not.toHaveBeenCalled()
+    expect(event.defaultPrevented).toBe(false)
+  })
+
+  it('skips events already handled by the iframe or during IME composition', async () => {
+    const { context, action } = await setup()
+    handleIframeShortcut(createKeyEvent({ defaultPrevented: true }), context)
+    handleIframeShortcut(createKeyEvent({ isComposing: true }), context)
+    expect(action).not.toHaveBeenCalled()
+  })
+
+  it('consumes repeated shortcut keydowns without re-executing the command', async () => {
+    const { context, action } = await setup()
+    handleIframeShortcut(createKeyEvent({ repeat: false }), context)
+    const repeat = createKeyEvent({ repeat: true })
+    handleIframeShortcut(repeat, context)
+    expect(action).toHaveBeenCalledOnce()
+    expect(repeat.defaultPrevented).toBe(true)
+    expect(repeat.stopPropagation).toHaveBeenCalledOnce()
   })
 })
