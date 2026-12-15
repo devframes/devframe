@@ -53,7 +53,13 @@ ${overrides}`)
   function run() {
     const result = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/ecosystem-ci.ts'], {
       cwd: root,
-      env: { ...process.env, ECOSYSTEM_KEEP: '1', ECOSYSTEM_DEVFRAME_REF: 'fixture' },
+      env: {
+        ...process.env,
+        // Load devframe/utils/nostics through the same alias as the real script.
+        TSX_TSCONFIG_PATH: resolve(import.meta.dirname, '../tsconfig.json'),
+        ECOSYSTEM_KEEP: '1',
+        ECOSYSTEM_DEVFRAME_REF: 'fixture',
+      },
       encoding: 'utf8',
     })
     return { status: result.status, output: result.stdout + result.stderr }
