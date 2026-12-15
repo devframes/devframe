@@ -3,6 +3,7 @@ import { getDevframeRpcClient, setDevframeClientContext } from '@devframes/hub/c
 import { createAgent, registerTools } from '@ui-sdk/vue/agent'
 import { useSessionStorage } from '@vueuse/core'
 import { watchEffect } from 'vue'
+import { acquireDocumentAgentTools } from '../../../../../design/agent-tools'
 import { applyDocumentHead, applyPrimaryColor, setBranding, useBrandingBackground } from '../state/branding'
 import { isDark } from '../state/color-mode'
 import { DEFAULT_DOCK_SESSION_STORE } from '../state/docks'
@@ -15,13 +16,11 @@ import { applyViewerBackground } from './viewer-background'
 const agent = createAgent({
   allow: step => !step.confirm,
 })
-const unregisterTools = typeof document !== 'undefined'
-  ? registerTools(agent, {
-      allow: () => true,
-    })
-  : () => {}
+const releaseTools = acquireDocumentAgentTools(() => registerTools(agent, {
+  allow: () => true,
+}))
 import.meta.hot?.dispose(() => {
-  unregisterTools()
+  releaseTools()
 })
 
 // The standalone viewer: a vanilla shell served at the hub base itself

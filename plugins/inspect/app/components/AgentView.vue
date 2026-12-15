@@ -148,6 +148,7 @@ function readResource(id: string): void {
               <Button
                 :class="button({ variant: 'primary', size: 'sm' })"
                 :disabled="pending[tool.id] || isStatic"
+                :data-agent-confirm="tool.safety === 'destructive' ? `Invoke destructive tool ${toAgentToolName(tool.id)}` : undefined"
                 @click="invokeTool(tool.id)"
               >
                 <span :class="pending[tool.id] ? 'i-ph-circle-notch animate-spin' : 'i-ph-play-duotone'" aria-hidden="true" />

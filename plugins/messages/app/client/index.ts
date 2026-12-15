@@ -2,6 +2,7 @@ import type { DevframeRpcClient, DevframeRpcClientOptions } from 'devframe/clien
 import { createAgent, registerTools } from '@ui-sdk/vue/agent'
 import { connectDevframe } from 'devframe/client'
 import { createApp } from 'vue'
+import { acquireDocumentAgentTools } from '../../../../design/agent-tools'
 import App from './App.vue'
 
 import '@ui-sdk/core/layer.css'
@@ -37,11 +38,13 @@ export async function mountMessages(
   sharedAgent ??= createAgent({
     allow: step => !step.confirm,
   })
-  const unregisterAgentTools = typeof document !== 'undefined'
-    ? registerTools(sharedAgent, {
-        allow: () => true,
-      })
-    : () => {}
+  const agent = sharedAgent
+  const releaseAgentTools = acquireDocumentAgentTools(
+    () => registerTools(agent, {
+      allow: () => true,
+    }),
+    container.ownerDocument,
+  )
 
   const app = createApp(App, { rpc })
   app.mount(container)
@@ -49,7 +52,7 @@ export async function mountMessages(
   return {
     rpc,
     dispose() {
-      unregisterAgentTools()
+      releaseAgentTools()
       app.unmount()
     },
   }
