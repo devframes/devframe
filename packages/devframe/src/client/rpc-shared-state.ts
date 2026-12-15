@@ -122,15 +122,8 @@ export function createRpcSharedStateClientHost(rpc: DevframeRpcClient): RpcShare
           rpc.call('devframe:rpc:server-state:get', key)
             .then((serverState) => {
               // A pending read must not replace a newer update or a deleted state.
-              if (sharedState.get(key) !== state || stateUpdated)
-                return
-              if (serverState !== undefined)
+              if (serverState !== undefined && sharedState.get(key) === state && !stateUpdated)
                 state.mutate(() => mergeWithInitialValue(key, serverState), initialSyncId)
-              rpc.events.emit(DEVFRAME_EVENTS.client.sharedStateInitialRead, key, 'resolved')
-            }, (error) => {
-              if (sharedState.get(key) === state && !stateUpdated)
-                rpc.events.emit(DEVFRAME_EVENTS.client.sharedStateInitialRead, key, 'rejected', error)
-              throw error
             })
             .catch((error) => {
               console.error('Error getting server state', error)

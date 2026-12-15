@@ -41,7 +41,6 @@ export const DEVFRAME_EVENTS = {
   client: {
     isTrustedUpdated: 'rpc:is-trusted:updated',
     error: 'rpc:error',
-    sharedStateInitialRead: 'rpc:shared-state:initial-read',
     connectionStatus: 'connection:status',
     connectionError: 'connection:error',
   },

@@ -22,7 +22,6 @@ export declare const DEVFRAME_EVENTS: {
   readonly client: {
     readonly isTrustedUpdated: "rpc:is-trusted:updated";
     readonly error: "rpc:error";
-    readonly sharedStateInitialRead: "rpc:shared-state:initial-read";
     readonly connectionStatus: "connection:status";
     readonly connectionError: "connection:error";
   };

@@ -38,29 +38,15 @@ async function main(): Promise<void> {
   // Discover every live view from the single view-index shared state, then
   // subscribe to each view's own state. The author never wires a view id into
   // the client; publishing a view is enough for it to appear here.
-  const pendingIndex: JsonRenderIndex = {}
-  const indexRef = shallowRef(pendingIndex)
+  const indexRef = shallowRef<JsonRenderIndex>({})
   const indexStatus = ref<'pending' | 'resolved' | 'rejected'>('pending')
-  // The read can finish before get returns. A missing key leaves the default unchanged.
-  const stopListening = rpc.events.on(DEVFRAME_EVENTS.client.sharedStateInitialRead, (key, status) => {
-    if (key === JSON_RENDER_INDEX_KEY) {
-      indexStatus.value = status
-      stopListening()
-    }
-  })
 
-  function showIndex(index: JsonRenderIndex) {
-    if (indexStatus.value === 'pending')
-      stopListening()
-    indexRef.value = index
+  function showIndex(value: JsonRenderIndex | undefined) {
+    indexRef.value = value && typeof value === 'object'
+      ? value
+      : {}
     indexStatus.value = 'resolved'
   }
-
-  const indexState = await rpc.sharedState.get<JsonRenderIndex>(JSON_RENDER_INDEX_KEY, { initialValue: pendingIndex })
-  const current = indexState.value()
-  if (current !== pendingIndex)
-    showIndex(current)
-  indexState.on('updated', showIndex)
 
   const App = defineComponent({
     name: 'JsonRenderSpa',
@@ -161,6 +147,30 @@ async function main(): Promise<void> {
   })
 
   createApp(App).mount(root)
+
+  async function loadIndex(): Promise<void> {
+    try {
+      const indexState = await rpc.sharedState.get<JsonRenderIndex>(JSON_RENDER_INDEX_KEY)
+      showIndex(indexState.value() as JsonRenderIndex | undefined)
+      indexState.on('updated', value => showIndex(value as JsonRenderIndex | undefined))
+    }
+    catch (error) {
+      console.error(error)
+      indexStatus.value = 'rejected'
+    }
+  }
+
+  if (rpc.isTrusted) {
+    await loadIndex()
+  }
+  else {
+    const stopTrust = rpc.events.on(DEVFRAME_EVENTS.client.isTrustedUpdated, (isTrusted) => {
+      if (!isTrusted)
+        return
+      stopTrust()
+      void loadIndex()
+    })
+  }
 }
 
 main().catch((error) => {
