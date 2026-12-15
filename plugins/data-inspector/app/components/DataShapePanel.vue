@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { DataSourceMeta } from '@devframes/plugin-data-inspector/engine'
-import ActionIconButton from '@antfu/design/components/Action/ActionIconButton.vue'
+import { Button } from '@ui-sdk/vue/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/vue/tooltip'
 import { computed } from 'vue'
+import { tooltip } from '../../../../design/design'
 
 const props = defineProps<{
   source: DataSourceMeta | undefined
-  /** The source's type skeleton (from the skeleton backend call); only depth 1 is shown. */
   skeleton: unknown
   error: string | null
   loading: boolean
@@ -13,7 +14,6 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   refresh: []
-  /** A property was clicked: set it as the query. */
   select: [key: string]
 }>()
 
@@ -22,12 +22,11 @@ interface OverviewEntry {
   label: string
 }
 
-/** Compact one-level type label for a skeleton value. */
 function labelOf(value: unknown): string {
   if (typeof value === 'string') {
     if (value === '...' || value === '[circular]')
       return 'object'
-    return value // 'string' | 'number' | 'function' | 'Date' | 'Map(0)' | ...
+    return value
   }
   if (Array.isArray(value))
     return 'array'
@@ -56,7 +55,6 @@ const entries = computed<OverviewEntry[]>(() => {
     }))
 })
 
-/** The skeleton root when it is not a plain object (array, primitive, ...). */
 const rootLabel = computed(() => {
   const { skeleton } = props
   if (skeleton === undefined || entries.value.length)
@@ -67,19 +65,29 @@ const rootLabel = computed(() => {
 
 <template>
   <div class="flex flex-col h-full min-h-0">
-    <div class="flex gap-2">
+    <div class="flex gap-2 items-center">
       <div v-if="source?.description" class="text-sm op-fade">
         {{ source.description }}
       </div>
       <div class="flex-auto" />
-      <ActionIconButton
-        class="text-sm"
-        :icon="loading ? 'i-ph:arrows-clockwise animate-spin' : 'i-ph:arrows-clockwise'"
-        label="Refresh data shape"
-        tooltip="Refresh"
-        :disabled="loading"
-        @click="emit('refresh')"
-      />
+      <Tooltip>
+        <TooltipTrigger>
+          <template #render="{ props: triggerProps }">
+            <Button
+              v-bind="triggerProps"
+              aria-label="Refresh data shape"
+              :disabled="loading"
+              class="btn-icon w-auto! h-auto! p-[0.5em] text-sm"
+              @click="emit('refresh')"
+            >
+              <span :class="loading ? 'i-ph:arrows-clockwise animate-spin' : 'i-ph:arrows-clockwise'" aria-hidden="true" />
+            </Button>
+          </template>
+        </TooltipTrigger>
+        <TooltipContent :class="tooltip()">
+          Refresh
+        </TooltipContent>
+      </Tooltip>
     </div>
 
     <div
@@ -89,21 +97,20 @@ const rootLabel = computed(() => {
       {{ error }}
     </div>
 
-    <!-- One-level data shape as a plain code block; click a prop to query it. -->
     <div class="flex-1 min-h-0 overflow-auto font-mono max-h50 text-xs border border-base rounded-lg px-3 py-2">
       <template v-if="entries.length">
         <div class="op50 select-none">
           {
         </div>
         <div v-for="entry in entries" :key="entry.key" class="pl-4 whitespace-nowrap">
-          <button
-            type="button"
+          <Button
+            :aria-label="`Query property ${entry.key}`"
             class="color-active hover:underline cursor-pointer"
             :title="`Query ${entry.key}`"
             @click="emit('select', entry.key)"
           >
             {{ entry.key }}
-          </button><span class="op50">: {{ entry.label }},</span>
+          </Button><span class="op50">: {{ entry.label }},</span>
         </div>
         <div class="op50 select-none">
           }

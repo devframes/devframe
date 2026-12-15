@@ -1,14 +1,25 @@
 <script setup lang="ts">
 import type { NodePath, QueryStats } from '@devframes/plugin-data-inspector/engine'
 import type { QueryObservation } from '../composables/query-observation'
-import ActionIconButton from '@antfu/design/components/Action/ActionIconButton.vue'
 import DisplayBadge from '@antfu/design/components/Display/DisplayBadge.vue'
 import DisplayBytes from '@antfu/design/components/Display/DisplayBytes.vue'
 import DisplayDate from '@antfu/design/components/Display/DisplayDate.vue'
 import DisplayDuration from '@antfu/design/components/Display/DisplayDuration.vue'
-import FormTextarea from '@antfu/design/components/Form/FormTextarea.vue'
-import OverlayModal from '@antfu/design/components/Overlay/OverlayModal.vue'
+import { Button } from '@ui-sdk/vue/button'
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@ui-sdk/vue/dialog'
+import { Separator } from '@ui-sdk/vue/separator'
+import { Textarea } from '@ui-sdk/vue/textarea'
+import { Toolbar, ToolbarButton } from '@ui-sdk/vue/toolbar'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/vue/tooltip'
 import { computed, onUnmounted, shallowRef, watch } from 'vue'
+import { modalBackdrop, modalCard, tooltip } from '../../../../design/design'
 import { useDiscoveryViewer } from '../composables/discovery'
 import { prepareForDisplay } from '../composables/display-transform'
 import { observationMarkdown } from '../composables/query-observation'
@@ -24,25 +35,18 @@ const props = defineProps<{
   statsStale: boolean
   error: string | null
   running: boolean
-  /** When the last successful query landed (ms epoch), or null before the first. */
   lastRunAt: number | null
-  /** Live edits apply: writable source, identity view, rpc mode. */
   canEdit?: boolean
-  /** Why editing is absent (drives the lock hint), or null when it isn't. */
   editHint?: 'readonly-source' | 'derived-view' | null
-  /** Lazily fetch the subtree behind a depth-truncation marker. */
   expand: (path: NodePath) => Promise<unknown>
 }>()
 
 const emit = defineEmits<{
   rerun: []
-  /** From the struct's value actions: replace the query with this jora path. */
   querySubquery: [path: string]
-  /** From the struct's value actions: append this jora path to the query. */
   queryAppend: [path: string]
 }>()
 
-/** The node path an edit panel is open for (null = closed). */
 const editingPath = shallowRef<NodePath | null>(null)
 
 const containerEl = shallowRef<HTMLElement | null>(null)
@@ -56,7 +60,6 @@ const viewer = useDiscoveryViewer(containerEl, colorScheme, { view: 'struct', ex
   onEdit: path => (editingPath.value = path),
 })
 
-/** Deep enough to open every loaded level of a depth-capped result. */
 const EXPAND_ALL_DEPTH = 100
 
 watch(() => [props.result, props.canEdit] as const, ([value]) => {
@@ -64,7 +67,6 @@ watch(() => [props.result, props.canEdit] as const, ([value]) => {
     void viewer.setData(prepareForDisplay(value, [], props.canEdit ?? false))
 })
 
-// Editing stops applying (source switch, query edit): close the panel.
 watch(() => props.canEdit, (value) => {
   if (!value)
     editingPath.value = null
@@ -89,7 +91,7 @@ onUnmounted(() => clearTimeout(copiedTimer))
 async function copyResult(format: 'json' | 'markdown'): Promise<void> {
   if (!props.hasResult || !props.observation || copying.value)
     return
-  // Serialize at the click, before a refresh can replace the observation.
+  // Serialize at click time, before a refresh can replace the observation.
   const text = format === 'markdown'
     ? observationMarkdown(props.observation, props.observationNotices)
     : JSON.stringify(props.observation.result, null, 2) ?? 'null'
@@ -111,6 +113,76 @@ async function copyResult(format: 'json' | 'markdown'): Promise<void> {
     copying.value = false
   }
 }
+
+interface ToolbarAction {
+  id: string
+  label: string
+  hint: string
+  icon: string
+  disabled?: boolean
+  onClick: () => void
+}
+
+const toolbarActions = computed<ToolbarAction[]>(() => {
+  const actions: ToolbarAction[] = []
+  if (props.hasResult) {
+    actions.push(
+      {
+        id: 'expand',
+        label: 'Expand all result levels',
+        hint: 'Expand all levels',
+        icon: 'i-ph:arrows-out-line-vertical',
+        onClick: () => viewer.setExpanded(EXPAND_ALL_DEPTH),
+      },
+      {
+        id: 'collapse',
+        label: 'Collapse all result levels',
+        hint: 'Collapse to the top level',
+        icon: 'i-ph:arrows-in-line-vertical',
+        onClick: () => viewer.setExpanded(1),
+      },
+    )
+  }
+  actions.push(
+    {
+      id: 'copy-json',
+      label: 'Copy result as JSON',
+      hint: 'Copy the result as JSON',
+      icon: copied.value === 'json'
+        ? 'i-ph:check'
+        : 'i-ph:copy-duotone',
+      disabled: !props.hasResult || copying.value,
+      onClick: () => void copyResult('json'),
+    },
+    {
+      id: 'copy-markdown',
+      label: 'Copy result with context',
+      hint: 'Copy result with context',
+      icon: copied.value === 'markdown'
+        ? 'i-ph:check'
+        : 'i-ph:file-text-duotone',
+      disabled: !props.hasResult || copying.value,
+      onClick: () => void copyResult('markdown'),
+    },
+    {
+      id: 'rerun',
+      label: 'Re-run query',
+      hint: 'Re-run against the live object',
+      icon: props.running
+        ? 'i-ph:arrows-clockwise animate-spin'
+        : 'i-ph:arrows-clockwise',
+      disabled: props.running,
+      onClick: () => emit('rerun'),
+    },
+  )
+  return actions
+})
+
+function selectAll(event: FocusEvent): void {
+  const target = event.target
+  if (target instanceof HTMLTextAreaElement)
+    target.select()
+}
 </script>
 
 <template>
@@ -118,78 +190,72 @@ async function copyResult(format: 'json' | 'markdown'): Promise<void> {
     <div class="flex items-center gap-3 px-3 py-1.5 border-b border-base min-h-9 text-xs ws-nowrap color-muted font-mono tabular-nums flex-wrap" :class="{ 'op-fade': statsStale }">
       <template v-if="stats">
         <span class="flex items-center gap-1"><span class="op50">jora</span> <DisplayDuration :ms="stats.queryMs" colorize /></span>
-        <div class="h-5 border-r border-base" />
+        <Separator orientation="vertical" decorative class="h-5 w-px bg-active" />
         <span class="flex items-center gap-1"><span class="op50">norm</span> <DisplayDuration :ms="stats.normalize.ms" colorize /></span>
-        <div class="h-5 border-r border-base" />
+        <Separator orientation="vertical" decorative class="h-5 w-px bg-active" />
         <span class="flex items-center gap-1"><span class="op50">rpc</span> <DisplayDuration :ms="stats.rpcMs" colorize /></span>
-        <div class="h-5 border-r border-base" />
+        <Separator orientation="vertical" decorative class="h-5 w-px bg-active" />
         <span class="flex items-center gap-1"><DisplayBytes :bytes="stats.payloadBytes" colorize /></span>
-        <div class="h-5 border-r border-base" />
+        <Separator orientation="vertical" decorative class="h-5 w-px bg-active" />
         <span>{{ stats.normalize.nodes }} <span class="op50">nodes</span></span>
         <template v-if="stats.normalize.refs">
-          <div class="h-5 border-r border-base" />
+          <Separator orientation="vertical" decorative class="h-5 w-px bg-active" />
           <span>{{ stats.normalize.refs }} <span class="op50">refs</span></span>
         </template>
         <DisplayBadge v-if="stats.normalize.truncatedEntries || stats.normalize.truncatedDepth" :color="12" text="truncated" />
         <template v-if="lastRunAt">
-          <div class="h-5 border-r border-base" />
+          <Separator orientation="vertical" decorative class="h-5 w-px bg-active" />
           <span class="flex items-center gap-1"><DisplayDate :date="lastRunAt" live /></span>
         </template>
       </template>
       <span v-else class="op-fade select-none">no query run yet</span>
       <div class="flex-auto" />
       <span v-if="running" class="flex items-center gap-1.5 color-faint">
-        <span class="i-ph:circle-notch animate-spin" />
+        <span class="i-ph:circle-notch animate-spin" aria-hidden="true" />
         running
       </span>
-      <span
-        v-if="editHint"
-        class="flex items-center color-faint"
-        :title="lockTooltip"
-      >
-        <span :class="editHint === 'readonly-source' ? 'i-ph:lock-simple-duotone' : 'i-ph:pencil-simple-slash-duotone'" />
-      </span>
-      <ActionIconButton
-        v-if="hasResult"
-        class="text-sm"
-        icon="i-ph:arrows-out-line-vertical"
-        label="Expand all"
-        tooltip="Expand all levels"
-        @click="viewer.setExpanded(EXPAND_ALL_DEPTH)"
-      />
-      <ActionIconButton
-        v-if="hasResult"
-        class="text-sm"
-        icon="i-ph:arrows-in-line-vertical"
-        label="Collapse all"
-        tooltip="Collapse to the top level"
-        @click="viewer.setExpanded(1)"
-      />
-      <ActionIconButton
-        class="text-sm"
-        :disabled="!hasResult || copying"
-        :icon="copied === 'json' ? 'i-ph:check' : 'i-ph:copy-duotone'"
-        label="Copy result as JSON"
-        tooltip="Copy the result as JSON"
-        @click="copyResult('json')"
-      />
-      <ActionIconButton
-        class="text-sm"
-        :disabled="!hasResult || copying"
-        :icon="copied === 'markdown' ? 'i-ph:check' : 'i-ph:file-text-duotone'"
-        label="Copy result with context"
-        tooltip="Copy result with context"
-        @click="copyResult('markdown')"
-      />
+      <Tooltip v-if="editHint">
+        <TooltipTrigger>
+          <template #render="{ props: triggerProps }">
+            <span
+              v-bind="triggerProps"
+              tabindex="0"
+              aria-label="Editing status"
+              class="flex items-center color-faint"
+            >
+              <span :class="editHint === 'readonly-source' ? 'i-ph:lock-simple-duotone' : 'i-ph:pencil-simple-slash-duotone'" aria-hidden="true" />
+            </span>
+          </template>
+        </TooltipTrigger>
+        <TooltipContent :class="tooltip()">
+          {{ lockTooltip }}
+        </TooltipContent>
+      </Tooltip>
+      <Toolbar aria-label="Result viewer actions" class="flex items-center gap-1">
+        <Tooltip v-for="action in toolbarActions" :key="action.id">
+          <TooltipTrigger>
+            <template #render="{ props: triggerProps }">
+              <ToolbarButton v-bind="triggerProps" :disabled="action.disabled">
+                <template #render="{ props: btnProps }">
+                  <Button
+                    v-bind="btnProps"
+                    :aria-label="action.label"
+                    :disabled="action.disabled"
+                    class="btn-icon w-auto! h-auto! p-[0.5em] text-sm"
+                    @click="action.onClick"
+                  >
+                    <span :class="action.icon" aria-hidden="true" />
+                  </Button>
+                </template>
+              </ToolbarButton>
+            </template>
+          </TooltipTrigger>
+          <TooltipContent :class="tooltip()">
+            {{ action.hint }}
+          </TooltipContent>
+        </Tooltip>
+      </Toolbar>
       <span class="sr-only" role="status">{{ copied ? 'Copied to clipboard' : '' }}</span>
-      <ActionIconButton
-        class="text-sm"
-        :icon="running ? 'i-ph:arrows-clockwise animate-spin' : 'i-ph:arrows-clockwise'"
-        label="Re-run query"
-        tooltip="Re-run against the live object"
-        :disabled="running"
-        @click="emit('rerun')"
-      />
     </div>
 
     <div v-if="hasResult && observationNotices.length" class="px-3 py-2 text-xs color-muted border-b border-base" role="status">
@@ -197,9 +263,36 @@ async function copyResult(format: 'json' | 'markdown'): Promise<void> {
         {{ notice }}
       </p>
     </div>
-    <OverlayModal v-model:open="manualCopyOpen" title="Copy manually" :description="copyError">
-      <FormTextarea v-model="manualCopyText" readonly :rows="14" class="font-mono text-xs" aria-label="Complete copy text" @focus="($event.target as HTMLTextAreaElement).select()" />
-    </OverlayModal>
+
+    <Dialog v-model:open="manualCopyOpen">
+      <DialogBackdrop :class="modalBackdrop()" />
+      <DialogContent :class="modalCard('fixed inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] max-w-lg w-[min(32rem,calc(100%-2rem))] p-0 gap-0 overflow-hidden')">
+        <header class="px-3 py-2 border-b border-base flex shrink-0 gap-2 items-start justify-between">
+          <div class="min-w-0">
+            <DialogTitle class="color-base font-medium">
+              Copy manually
+            </DialogTitle>
+            <DialogDescription v-if="copyError" class="text-sm op-fade">
+              {{ copyError }}
+            </DialogDescription>
+          </div>
+          <DialogClose class="btn-icon shrink-0 h-7 w-7" aria-label="Close manual copy dialog">
+            <span class="i-ph:x" aria-hidden="true" />
+          </DialogClose>
+        </header>
+        <div class="p-3 flex-1 overflow-auto">
+          <Textarea
+            v-model:value="manualCopyText"
+            read-only
+            :rows="14"
+            aria-label="Complete copy text"
+            class="w-full min-w-0 rounded border border-base bg-base px-2.5 py-1.5 font-mono text-xs color-base outline-none resize-y focus-visible:border-active focus-visible:ring-2 focus-visible:ring-primary-500/40"
+            @focus="selectAll"
+          />
+        </div>
+      </DialogContent>
+    </Dialog>
+
     <div
       v-if="error"
       class="mx-3 mt-2 px-3 py-2 font-mono text-xs whitespace-pre-wrap rounded-lg border border-red-600/40 bg-red-500:8 color-red-700 dark:(border-red-400/40 color-red-300)"
@@ -217,7 +310,7 @@ async function copyResult(format: 'json' | 'markdown'): Promise<void> {
     </div>
     <div v-if="!hasResult" class="flex-1 grid place-items-center select-none">
       <div class="flex flex-col items-center gap-2 color-faint">
-        <span class="i-ph:tree-structure-duotone text-3xl" />
+        <span class="i-ph:tree-structure-duotone text-3xl" aria-hidden="true" />
         <span class="text-sm">Run a successful query to view and copy its result</span>
       </div>
     </div>
