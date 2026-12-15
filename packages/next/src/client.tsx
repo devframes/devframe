@@ -4,6 +4,7 @@ import type { ConnectionMeta } from 'devframe'
 import type { DevframeConnectionStatus, DevframeRpcClient } from 'devframe/client'
 import type { ReactNode } from 'react'
 import { connectDevframe } from 'devframe/client'
+import { DEVFRAME_EVENTS } from 'devframe/constants'
 import { createContext, useContext, useEffect, useState } from 'react'
 
 export interface DevframeRpcState {
@@ -64,7 +65,7 @@ export function RpcProvider({
 
   useEffect(() => {
     let active = true
-    let client: DevframeRpcClient | undefined
+    const cleanup: Array<() => void> = []
 
     // The previous connection can still emit events before its effect cleanup.
     const publish = (state: DevframeRpcState): void => {
@@ -73,22 +74,21 @@ export function RpcProvider({
         : current)
     }
 
-    const sync = (): void => {
-      if (active && client)
-        publish({ rpc: client, status: client.status, error: client.connectionError })
-    }
-
-    const offs: Array<() => void> = []
     void connectDevframe({ baseURL, connectionMeta }).then(
-      (c) => {
+      (client) => {
         if (!active) {
-          c.close?.()
+          client.close?.()
           return
         }
-        client = c
+
+        const sync = (): void => {
+          if (active)
+            publish({ rpc: client, status: client.status, error: client.connectionError })
+        }
         sync()
-        offs.push(c.events.on('connection:status', sync))
-        offs.push(c.events.on('connection:error', sync))
+        cleanup.push(client.events.on(DEVFRAME_EVENTS.client.connectionStatus, sync))
+        cleanup.push(client.events.on(DEVFRAME_EVENTS.client.connectionError, sync))
+        cleanup.push(() => client.close?.())
       },
       (err: unknown) => {
         if (active) {
@@ -105,9 +105,8 @@ export function RpcProvider({
 
     return () => {
       active = false
-      for (const off of offs)
-        off()
-      client?.close?.()
+      for (const dispose of cleanup)
+        dispose()
     }
     // `connectionMeta` is a plain descriptor; re-connect only when the base changes.
   }, [baseURL])
