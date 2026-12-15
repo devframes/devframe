@@ -45,7 +45,7 @@ export interface RpcProviderProps {
  *
  * ```tsx
  * 'use client'
- * import { RpcProvider } from '@devframes/next/client'
+ * import { RpcProvider } from '@devframes/next/single/client'
  *
  * export function Providers({ children }: { children: React.ReactNode }) {
  *   return <RpcProvider baseURL="/__my-tool/">{children}</RpcProvider>

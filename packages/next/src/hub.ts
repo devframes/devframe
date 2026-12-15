@@ -171,7 +171,7 @@ function hubRegistry(): Map<string, Promise<HubInstance>> {
  * catch-all route module and delegate the verbs to it:
  *
  * ```ts
- * // app/__devframes/[[...path]]/route.ts
+ * // app/%5F_devframes/[[...path]]/route.ts
  * export const runtime = 'nodejs'
  * export const dynamic = 'force-dynamic'
  *
