@@ -396,7 +396,7 @@ async function resolveHubContext(
       app.use(joinURL(frameBase, DEVFRAME_CONNECTION_META_FILENAME), () => withRelativeSsePath(api.connectionMeta(), frameBase))
     },
   }
-  return createHubContext({
+  const context = await createHubContext({
     cwd,
     workspaceRoot: cwd,
     mode: 'dev',
@@ -405,6 +405,8 @@ async function resolveHubContext(
       ? { builtinRpcDeclarations: options.rpcDeclarations }
       : {}),
   })
+  api.ownTracing(context.tracing)
+  return context
 }
 
 /**

@@ -6,7 +6,7 @@ import type { H3, H3Event } from 'h3'
 import type { Buffer } from 'node:buffer'
 import type { IncomingMessage, Server as NodeHttpServer, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
-import type { ConnectionMeta, DevframeNodeContext, DevframeNodeRpcSession, DevframeNodeRpcSessionMeta, DevframeRpcClientFunctions, DevframeRpcServerFunctions } from '../types'
+import type { ConnectionMeta, DevframeNodeContext, DevframeNodeRpcSession, DevframeNodeRpcSessionMeta, DevframeRpcClientFunctions, DevframeRpcServerFunctions, DevframeTracingHost } from '../types'
 import type { DevframeSseOptions, DevframeWsOptions } from '../types/devframe'
 import type { DevframeAuthHandler } from './auth'
 import type { RpcFunctionsHostImpl } from './host-functions'
@@ -17,6 +17,7 @@ import { validateOriginCandidate } from 'devframe/utils/origin'
 import { joinURL, withLeadingSlash, withoutLeadingSlash, withoutTrailingSlash } from 'devframe/utils/url'
 import { DEVFRAME_SSE_ROUTE, DEVFRAME_WS_ROUTE } from '../constants'
 import { diagnostics } from './diagnostics'
+import { DevframeTracingHostImpl } from './host-tracing'
 import { getInternalContext } from './hub-internals/context'
 import { detectServerRuntime } from './runtime'
 import { formatHostForUrl, normalizeHttpServerUrl } from './utils'
@@ -381,6 +382,8 @@ export interface InstanceShellApi {
   app: H3
   /** The public origin, once known (pinned, or derived from the first request). */
   origin: () => string | undefined
+  /** Release tracing for a context the instance created, even if setup fails. */
+  ownTracing: (tracing: DevframeTracingHost) => void
   /** The connection meta, once the transport has resolved. */
   connectionMeta: () => ConnectionMeta | undefined
 }
@@ -707,6 +710,7 @@ export function createInstanceShell<TContext extends DevframeNodeContext>(
   let started: StartedServer | undefined
   let transport: WsRpcTransport | undefined
   let dispose: (() => Promise<void>) | undefined
+  let ownedTracing: DevframeTracingHostImpl | undefined
   let ctx: TContext
 
   const api: InstanceShellApi = {
@@ -715,6 +719,10 @@ export function createInstanceShell<TContext extends DevframeNodeContext>(
       return app!
     },
     origin: currentOrigin,
+    ownTracing(tracing) {
+      if (tracing instanceof DevframeTracingHostImpl)
+        ownedTracing = tracing
+    },
     connectionMeta: () => meta,
   }
 
@@ -948,7 +956,10 @@ export function createInstanceShell<TContext extends DevframeNodeContext>(
     maybeRegister()
   }
 
-  const initPromise = init()
+  const initPromise = init().catch(async (error) => {
+    await ownedTracing?.dispose().catch(() => {})
+    throw error
+  })
   // Surface init failures through `ready`/`handler`, never as an unhandled
   // rejection from the eager kick-off.
   initPromise.catch(() => {})
@@ -1107,12 +1118,17 @@ export function createInstanceShell<TContext extends DevframeNodeContext>(
     attach,
     async close() {
       await initPromise.catch(() => {})
-      await registerPromise?.catch(() => {})
-      registration?.unregister()
-      await dispose?.()
-      await ssePromise?.then(live => live.close()).catch(() => {})
-      await started?.close()
-      await transportPromise?.then(live => live.close()).catch(() => {})
+      try {
+        await ownedTracing?.dispose()
+      }
+      finally {
+        await registerPromise?.catch(() => {})
+        registration?.unregister()
+        await dispose?.()
+        await ssePromise?.then(live => live.close()).catch(() => {})
+        await started?.close()
+        await transportPromise?.then(live => live.close()).catch(() => {})
+      }
     },
     internals: {
       get started() {
