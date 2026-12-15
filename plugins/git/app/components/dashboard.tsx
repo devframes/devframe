@@ -226,34 +226,34 @@ function DashboardBody() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        {showCommitDetails && selectedCommit
-          ? (
-              <Resizable
-                autoSaveId="devframe-git:rail-right"
-                className="flex min-h-0 w-full flex-1"
+        <Resizable
+          autoSaveId="devframe-git:rail-right"
+          className="flex min-h-0 w-full flex-1"
+        >
+          <ResizablePanel id="git-main" minSize={30} className="flex min-h-0 min-w-0 flex-col">
+            {mainPanels}
+          </ResizablePanel>
+          {showCommitDetails && selectedCommit && (
+            <>
+              <ResizableHandle
+                aria-label="Resize commit details"
+                className={resizableHandle()}
+              />
+              <ResizablePanel
+                id="git-commit-details"
+                defaultSize="480px"
+                minSize="340px"
+                maxSize="760px"
+                className="flex min-h-0 flex-col p-3"
               >
-                <ResizablePanel id="git-main" minSize={30} className="flex min-h-0 min-w-0 flex-col">
-                  {mainPanels}
-                </ResizablePanel>
-                <ResizableHandle
-                  aria-label="Resize commit details"
-                  className={resizableHandle()}
+                <CommitDetailsPanel
+                  hash={selectedCommit}
+                  onClose={() => setSelectedCommit(null)}
                 />
-                <ResizablePanel
-                  id="git-commit-details"
-                  defaultSize="480px"
-                  minSize="340px"
-                  maxSize="760px"
-                  className="flex min-h-0 flex-col p-3"
-                >
-                  <CommitDetailsPanel
-                    hash={selectedCommit}
-                    onClose={() => setSelectedCommit(null)}
-                  />
-                </ResizablePanel>
-              </Resizable>
-            )
-          : mainPanels}
+              </ResizablePanel>
+            </>
+          )}
+        </Resizable>
       </div>
     </Tabs>
   )

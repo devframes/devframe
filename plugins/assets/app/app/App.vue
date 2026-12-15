@@ -185,7 +185,6 @@ function reload(): void {
     </div>
 
     <Resizable
-      v-if="selected"
       class="flex min-h-0 flex-1"
       @layout-commit="onLayoutCommit"
     >
@@ -217,52 +216,28 @@ function reload(): void {
         </main>
       </ResizablePanel>
 
-      <ResizableHandle aria-label="Resize details panel" :class="resizableHandle()" />
+      <template v-if="selected">
+        <ResizableHandle aria-label="Resize details panel" :class="resizableHandle()" />
 
-      <ResizablePanel
-        id="assets-details"
-        :default-size="panelSize"
-        min-size="320px"
-        max-size="900px"
-        class="min-h-0 overflow-y-auto bg-base"
-      >
-        <aside class="h-full min-h-0">
-          <AssetDetails
-            :asset="selected"
-            :rpc="rpc"
-            :can-write="canWrite"
-            @close="selected = undefined"
-            @changed="() => void refresh()"
-          />
-        </aside>
-      </ResizablePanel>
+        <ResizablePanel
+          id="assets-details"
+          :default-size="panelSize"
+          min-size="320px"
+          max-size="900px"
+          class="min-h-0 overflow-y-auto bg-base"
+        >
+          <aside class="h-full min-h-0">
+            <AssetDetails
+              :asset="selected"
+              :rpc="rpc"
+              :can-write="canWrite"
+              @close="selected = undefined"
+              @changed="() => void refresh()"
+            />
+          </aside>
+        </ResizablePanel>
+      </template>
     </Resizable>
-
-    <main v-else class="min-h-0 flex-1 overflow-auto">
-      <div v-if="loading" class="flex h-full items-center justify-center op-fade text-sm">
-        Loading assets…
-      </div>
-      <div v-else-if="filtered.length === 0" class="flex h-full items-center justify-center op-fade text-sm">
-        No assets found.
-      </div>
-      <AssetGrid
-        v-else-if="view === 'grid'"
-        :assets="filtered"
-        :selectable="canWrite"
-        :selected-paths="selectedPaths"
-        @select-toggle="toggleSelect"
-        @select="selected = $event"
-      />
-      <AssetTree
-        v-else
-        :assets="filtered"
-        :selected-path="undefined"
-        :selectable="canWrite"
-        :selected-paths="selectedPaths"
-        @select-toggle="toggleSelect"
-        @select="selected = $event"
-      />
-    </main>
 
     <FileInput
       v-if="canWrite"

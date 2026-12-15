@@ -2,7 +2,6 @@
 import type { DevframeMessageEntry } from '@devframes/hub/types'
 import FeedbackEmptyState from '@antfu/design/components/Feedback/FeedbackEmptyState.vue'
 import { Button } from '@ui-sdk/vue/button'
-import { Listbox, ListboxItem } from '@ui-sdk/vue/listbox'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/vue/tooltip'
 import { tooltip } from '../../../../../design/design'
 import MessageItem from './MessageItem.vue'
@@ -16,12 +15,6 @@ const emit = defineEmits<{
   select: [id: string | null]
   dismiss: [id: string]
 }>()
-
-function onValueChange(next: string | string[] | null): void {
-  emit('select', typeof next === 'string'
-    ? next
-    : null)
-}
 </script>
 
 <template>
@@ -31,44 +24,45 @@ function onValueChange(next: string | string[] | null): void {
       icon="i-ph:tray-duotone"
       title="No messages"
     />
-    <Listbox
+    <ul
       v-else
-      deselectable
-      activation="manual"
-      :value="selectedId"
       aria-label="Messages list"
-      class="outline-none"
-      @value-change="onValueChange"
+      class="m-0 p-0 list-none"
     >
-      <ListboxItem
+      <li
         v-for="entry of entries"
         :key="entry.id"
-        :value="entry.id"
-        :label="entry.message"
-        class="w-full text-left border-b border-base hover:bg-active transition text-sm group cursor-pointer outline-none data-[selected]:bg-active data-[highlighted]:bg-active/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40"
+        class="flex items-start border-b border-base hover:bg-active transition text-sm group"
+        :class="selectedId === entry.id ? 'bg-active' : ''"
       >
-        <MessageItem :entry class="px-3 py-2.5">
-          <template #actions>
-            <Tooltip>
-              <TooltipTrigger>
-                <template #render="{ props: triggerProps }">
-                  <Button
-                    v-bind="triggerProps"
-                    :aria-label="`Dismiss message ${entry.message}`"
-                    class="btn-icon-compact w-auto! h-auto! p-[0.25em] op0 group-hover:op100 focus-visible:op100 flex-none text-xs"
-                    @click.stop="emit('dismiss', entry.id)"
-                  >
-                    <span class="i-ph:trash-duotone" aria-hidden="true" />
-                  </Button>
-                </template>
-              </TooltipTrigger>
-              <TooltipContent :class="tooltip()">
-                Dismiss
-              </TooltipContent>
-            </Tooltip>
-          </template>
-        </MessageItem>
-      </ListboxItem>
-    </Listbox>
+        <Button
+          :aria-pressed="selectedId === entry.id"
+          :aria-label="`Inspect message ${entry.message}`"
+          class="flex-1 min-w-0 text-left cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500/40"
+          @click="emit('select', selectedId === entry.id ? null : entry.id)"
+        >
+          <MessageItem :entry class="px-3 py-2.5" />
+        </Button>
+        <div class="flex-none pt-2 pr-2">
+          <Tooltip>
+            <TooltipTrigger>
+              <template #render="{ props: triggerProps }">
+                <Button
+                  v-bind="triggerProps"
+                  :aria-label="`Dismiss message ${entry.message}`"
+                  class="btn-icon-compact w-auto! h-auto! p-[0.25em] op0 group-hover:op100 focus-visible:op100 flex-none text-xs"
+                  @click="emit('dismiss', entry.id)"
+                >
+                  <span class="i-ph:trash-duotone" aria-hidden="true" />
+                </Button>
+              </template>
+            </TooltipTrigger>
+            <TooltipContent :class="tooltip()">
+              Dismiss
+            </TooltipContent>
+          </Tooltip>
+        </div>
+      </li>
+    </ul>
   </div>
 </template>
