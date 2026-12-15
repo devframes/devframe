@@ -3,7 +3,6 @@ import type { NodePath, QueryStats } from '@devframes/plugin-data-inspector/engi
 import type { QueryObservation } from '../composables/query-observation'
 import DisplayBadge from '@antfu/design/components/Display/DisplayBadge.vue'
 import DisplayBytes from '@antfu/design/components/Display/DisplayBytes.vue'
-import DisplayDate from '@antfu/design/components/Display/DisplayDate.vue'
 import DisplayDuration from '@antfu/design/components/Display/DisplayDuration.vue'
 import { Button } from '@ui-sdk/vue/button'
 import {
@@ -18,6 +17,7 @@ import { Separator } from '@ui-sdk/vue/separator'
 import { Textarea } from '@ui-sdk/vue/textarea'
 import { Toolbar, ToolbarButton } from '@ui-sdk/vue/toolbar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/vue/tooltip'
+import { useTimeAgo } from '@vueuse/core'
 import { computed, onUnmounted, shallowRef, watch } from 'vue'
 import { modalBackdrop, modalCard, tooltip } from '../../../../design/design'
 import { useDiscoveryViewer } from '../composables/discovery'
@@ -46,6 +46,14 @@ const emit = defineEmits<{
   querySubquery: [path: string]
   queryAppend: [path: string]
 }>()
+
+const lastRunRelative = useTimeAgo(() => props.lastRunAt ?? Date.now())
+const lastRunExact = computed(() => props.lastRunAt
+  ? new Date(props.lastRunAt).toLocaleString()
+  : '')
+const lastRunIso = computed(() => props.lastRunAt
+  ? new Date(props.lastRunAt).toISOString()
+  : '')
 
 const editingPath = shallowRef<NodePath | null>(null)
 
@@ -205,7 +213,18 @@ function selectAll(event: FocusEvent): void {
         <DisplayBadge v-if="stats.normalize.truncatedEntries || stats.normalize.truncatedDepth" :color="12" text="truncated" />
         <template v-if="lastRunAt">
           <Separator orientation="vertical" decorative class="h-5 w-px bg-active" />
-          <span class="flex items-center gap-1"><DisplayDate :date="lastRunAt" live /></span>
+          <Tooltip>
+            <TooltipTrigger>
+              <template #render="{ props: triggerProps }">
+                <time v-bind="triggerProps" :datetime="lastRunIso" class="flex items-center gap-1">
+                  {{ lastRunRelative }}
+                </time>
+              </template>
+            </TooltipTrigger>
+            <TooltipContent :class="tooltip()">
+              {{ lastRunExact }}
+            </TooltipContent>
+          </Tooltip>
         </template>
       </template>
       <span v-else class="op-fade select-none">no query run yet</span>
