@@ -36,6 +36,10 @@ const TERMINAL_BUFFER_LIMIT = 1000
 /** TERM handed to spawned PTYs; also used to reject fallback process labels. */
 const PTY_TERM_NAME = 'xterm-256color'
 
+const POSIX_KILL_POLL_MS = 25
+const POSIX_SIGTERM_TIMEOUT_MS = 3000
+const POSIX_SIGKILL_TIMEOUT_MS = 500
+
 function processTree(pid: number, psOutput: string): number[] {
   const children = new Map<number, number[]>()
   for (const [, childPid, parentPid] of psOutput.matchAll(/^\s*(\d+)\s+(\d+)$/gm)) {
@@ -52,6 +56,71 @@ function processTree(pid: number, psOutput: string): number[] {
   return [...tree]
 }
 
+function signalProcesses(pids: number[], signal: NodeJS.Signals): void {
+  for (const target of pids) {
+    try {
+      process.kill(target, signal)
+    }
+    catch {}
+  }
+}
+
+async function findAlivePids(
+  pids: number[],
+  rootPid: number,
+  child: NonNullable<TinyExecResult['process']>,
+  exec: typeof import('tinyexec')['exec'],
+): Promise<number[]> {
+  const candidates = pids.filter((target) => {
+    if (target === rootPid && (child.exitCode !== null || child.signalCode !== null))
+      return false
+    try {
+      process.kill(target, 0)
+      return true
+    }
+    catch (error) {
+      return (error as NodeJS.ErrnoException).code === 'EPERM'
+    }
+  })
+  if (candidates.length === 0)
+    return []
+  // Reparented descendants in subreaper/container setups can stay as zombies
+  // (state Z) with all fds and ports already released while kill(pid, 0) still succeeds.
+  try {
+    const { stdout } = await exec('ps', [
+      '-o',
+      'pid=,stat=',
+      '-p',
+      candidates.join(','),
+    ])
+    const alive = new Set<number>()
+    for (const [, rawPid, stat] of stdout.matchAll(/^\s*(\d+)\s+(\S+)/gm)) {
+      if (!stat.startsWith('Z'))
+        alive.add(Number(rawPid))
+    }
+    return candidates.filter(target => alive.has(target))
+  }
+  catch {
+    return candidates
+  }
+}
+
+async function waitForExit(
+  pids: number[],
+  rootPid: number,
+  child: NonNullable<TinyExecResult['process']>,
+  exec: typeof import('tinyexec')['exec'],
+  timeoutMs: number,
+): Promise<number[]> {
+  const deadline = Date.now() + timeoutMs
+  let remaining = await findAlivePids(pids, rootPid, child, exec)
+  while (remaining.length > 0 && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, POSIX_KILL_POLL_MS))
+    remaining = await findAlivePids(remaining, rootPid, child, exec)
+  }
+  return remaining
+}
+
 // On Windows, tinyexec runs non-.exe/.com commands such as node_modules/.bin/*.cmd
 // through cmd.exe /d /s /c. Killing that shell PID leaves the real program running.
 // taskkill stops the whole tree. On POSIX, use ps to stop children before their parents.
@@ -66,11 +135,12 @@ async function killProcessTree(cp: TinyExecResult): Promise<void> {
   try {
     if (process.platform !== 'win32') {
       const { stdout } = await exec('ps', ['-A', '-o', 'pid=,ppid='], { throwOnError: true })
-      for (const target of processTree(pid, stdout).reverse()) {
-        try {
-          process.kill(target, 'SIGTERM')
-        }
-        catch {}
+      const targets = processTree(pid, stdout).reverse()
+      signalProcesses(targets, 'SIGTERM')
+      const remaining = await waitForExit(targets, pid, child, exec, POSIX_SIGTERM_TIMEOUT_MS)
+      if (remaining.length > 0) {
+        signalProcesses(remaining, 'SIGKILL')
+        await waitForExit(remaining, pid, child, exec, POSIX_SIGKILL_TIMEOUT_MS)
       }
       return
     }
@@ -418,6 +488,8 @@ export class DevframeTerminalsHost implements DevframeTerminalsHostType {
       // Keep the old run from closing the stream while its process tree stops.
       runId++
       await killRun(cp)
+      if (state.streamClosed)
+        throw diagnostics.DF8206({ id: terminal.id })
       cp = createChildProcess()
       markStatus('running')
     }

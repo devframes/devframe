@@ -1,6 +1,8 @@
 import type { DevframeTerminalSession } from '../../types/terminals'
 import type { DevframeHubContext } from '../context'
+import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -326,7 +328,27 @@ describe('devframeTerminalHost stream lifecycle', () => {
         expect(pid).toBeGreaterThan(0)
       }, 5000)
       await session.terminate()
-      await waitUntil(() => expect(() => process.kill(pid, 0)).toThrow(), 5000)
+      const isRunning = (target: number): boolean => {
+        try {
+          process.kill(target, 0)
+        }
+        catch {
+          return false
+        }
+        try {
+          const stat = execFileSync('ps', [
+            '-o',
+            'stat=',
+            '-p',
+            String(target),
+          ], { encoding: 'utf8' }).trim()
+          return stat.length > 0 && !stat.startsWith('Z')
+        }
+        catch {
+          return false
+        }
+      }
+      await waitUntil(() => expect(isRunning(pid)).toBe(false), 5000)
       expect((await result).exitCode).toBeUndefined()
       expect(result.killed).toBe(true)
     }
@@ -337,6 +359,49 @@ describe('devframeTerminalHost stream lifecycle', () => {
         }
         catch {}
       }
+    }
+  })
+
+  it.skipIf(process.platform === 'win32')('waits for a slow-exiting descendant to free its port before restart spawns a replacement', async () => {
+    // Grab an ephemeral port, then release it so the child tree can bind it.
+    const port = await new Promise<number>((resolve, reject) => {
+      const probe = createServer()
+      probe.once('error', reject)
+      probe.listen(0, '127.0.0.1', () => {
+        const addr = probe.address()
+        const p = typeof addr === 'object' && addr
+          ? addr.port
+          : 0
+        probe.close(() => resolve(p))
+      })
+    })
+    const { host } = createTerminalHost()
+    const grandchildScript = `
+      const net = require('node:net');
+      const server = net.createServer();
+      server.on('error', (err) => { process.stderr.write(err.code + '\\n'); process.exit(1); });
+      server.listen(${port}, '127.0.0.1', () => process.stdout.write('ready:' + process.pid + '\\n'));
+      process.on('SIGTERM', () => {
+        setTimeout(() => server.close(() => process.exit(0)), 150);
+      });
+    `
+    const session = await host.startChildProcess({
+      command: NODE,
+      args: ['-e', `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(grandchildScript)}], { stdio: 'inherit' })`],
+    }, { id: 'port-tree', title: 'Port Tree' })
+    const readReadyPids = () => [
+      ...(session.buffer?.join('') ?? '').matchAll(/ready:(\d+)/g),
+    ].map(m => Number(m[1]))
+    try {
+      await waitUntil(() => expect(readReadyPids().length).toBe(1), 5000)
+      const firstPid = readReadyPids()[0]
+      await session.restart()
+      await waitUntil(() => expect(readReadyPids().length).toBe(2), 5000)
+      expect(readReadyPids()[1]).not.toBe(firstPid)
+      expect(session.status).toBe('running')
+    }
+    finally {
+      await session.terminate()
     }
   })
 
