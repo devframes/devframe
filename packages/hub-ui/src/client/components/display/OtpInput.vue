@@ -151,10 +151,15 @@ function boxClass(i: number): string {
 defineExpose({
   /** Focus the first empty box (or the last one when full). */
   focus() {
-    const firstEmpty = digits.value.findIndex(d => !d)
-    focusBox(firstEmpty === -1
-      ? props.length - 1
-      : firstEmpty)
+    // Look up the target on the next tick: callers can change the model
+    // right before calling `focus()` (a failed attempt clears the code),
+    // and the new prop value only arrives on re-render.
+    nextTick(() => {
+      const firstEmpty = digits.value.findIndex(d => !d)
+      focusBox(firstEmpty === -1
+        ? props.length - 1
+        : firstEmpty)
+    })
   },
 })
 </script>
