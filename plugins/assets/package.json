@@ -88,13 +88,11 @@
     "colorjs.io": "catalog:frontend",
     "devframe": "workspace:*",
     "h3": "catalog:deps",
-    "reka-ui": "catalog:frontend",
     "storybook": "catalog:storybook",
     "tsdown": "catalog:build",
     "unocss": "catalog:frontend",
     "vite": "catalog:build",
     "vitest": "catalog:testing",
-    "vue": "catalog:frontend",
-    "vue-afloat": "catalog:frontend"
+    "vue": "catalog:frontend"
   }
 }

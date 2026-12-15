@@ -83,14 +83,11 @@
     "dompurify": "catalog:frontend",
     "h3": "catalog:deps",
     "jora": "catalog:inlined",
-    "reka-ui": "catalog:frontend",
-    "splitpanes": "catalog:frontend",
     "storybook": "catalog:storybook",
     "tsdown": "catalog:build",
     "unocss": "catalog:frontend",
     "vite": "catalog:build",
     "vitest": "catalog:testing",
-    "vue": "catalog:frontend",
-    "vue-afloat": "catalog:frontend"
+    "vue": "catalog:frontend"
   }
 }

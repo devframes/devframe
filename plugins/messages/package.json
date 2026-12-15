@@ -92,7 +92,6 @@
     "vite-plugin-css-injected-by-js": "catalog:frontend",
     "vitest": "catalog:testing",
     "vue": "catalog:frontend",
-    "vue-afloat": "catalog:frontend",
     "ws": "catalog:deps"
   }
 }
