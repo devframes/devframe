@@ -71,12 +71,17 @@ export function resolveDefaultDocksCustomOrder(configs: ConnectionMeta['configs'
   return resolveSettingsDefaults(configs).docksCustomOrder ?? {}
 }
 
-/** Drop `undefined` values so a partial seed never clobbers a lower layer. */
-function omitUndefined<T extends object>(value: T): Partial<T> {
-  return Object.fromEntries(
-    Object.entries(value).filter(([, entry]) => entry !== undefined),
-  ) as Partial<T>
-}
+/**
+ * Scalar settings a host is allowed to seed via `settingsDefaults`.
+ * Enforced at runtime alongside {@link DocksUserSettingsDefaults} so private
+ * storage keys and visitor-owned lists cannot be overridden from connection meta.
+ */
+const SEEDABLE_SCALAR_KEYS = [
+  'docksRecentLimit',
+  'showIframeAddressBar',
+  'closeOnOutsideClick',
+  'expandGroupSidebar',
+] as const
 
 /**
  * The one place the settings layers stack: built-in hub-ui defaults, then the
@@ -96,9 +101,14 @@ export function resolveUserSettings(
   stored: Immutable<DevframeDocksUserSettings>,
   defaults: DocksUserSettingsDefaults = {},
 ): ResolvedDocksUserSettings {
+  const seeded: Partial<HubUiSettings> = {}
+  for (const key of SEEDABLE_SCALAR_KEYS) {
+    if (defaults[key] !== undefined)
+      (seeded as Record<string, unknown>)[key] = defaults[key]
+  }
   return {
     ...HUB_UI_SETTINGS_DEFAULTS,
-    ...omitUndefined(defaults),
+    ...seeded,
     ...stored,
     docksCustomOrder: {
       ...defaults.docksCustomOrder,

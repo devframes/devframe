@@ -66,5 +66,5 @@ type BrandingLogo = string | {
   light: string;
   dark: string;
 };
-type DocksUserSettingsDefaults = Omit<Partial<DevframeDocksUserSettings>, 'docksHidden' | 'docksCategoriesHidden' | 'docksPinned'>;
+type DocksUserSettingsDefaults = Partial<Pick<DevframeDocksUserSettings, 'commandShortcuts' | 'docksCustomOrder' | 'docksRecentLimit' | 'showIframeAddressBar' | 'closeOnOutsideClick' | 'expandGroupSidebar'>>;
 // #endregion

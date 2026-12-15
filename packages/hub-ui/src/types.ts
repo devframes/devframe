@@ -157,14 +157,20 @@ declare module '@devframes/hub/types' {
  * Every field is optional: a seed names only what the project wants to differ
  * from the built-in defaults, and whatever it leaves out keeps falling back.
  *
- * The three list fields (`docksHidden`, `docksCategoriesHidden`, `docksPinned`)
- * are left out on purpose. The stored list is always present, so a seeded list
- * would only win by overriding the visitor's forever, and a developer could
- * hide an entry the project seeded while never unhiding one. Records
- * (`commandShortcuts`, `docksCustomOrder`) merge per key instead, so a seeded
- * entry and a stored entry coexist and the stored one wins where they collide.
+ * This is an explicit allowlist of user-facing settings. Visitor-owned dock
+ * lists (`docksHidden`, `docksCategoriesHidden`, `docksPinned`) are excluded
+ * because the stored list is always present, and internal or legacy storage
+ * keys (`autoCollapseEdgeToolbar`, `showDevframeInspector`) stay private so
+ * persisted key names do not become public host config. Records
+ * (`commandShortcuts`, `docksCustomOrder`) merge per key, so a seeded entry
+ * and a stored entry coexist and the stored one wins where they collide.
  */
-export type DocksUserSettingsDefaults = Omit<
-  Partial<DevframeDocksUserSettings>,
-  'docksHidden' | 'docksCategoriesHidden' | 'docksPinned'
->
+export type DocksUserSettingsDefaults = Partial<Pick<
+  DevframeDocksUserSettings,
+  | 'commandShortcuts'
+  | 'docksCustomOrder'
+  | 'docksRecentLimit'
+  | 'showIframeAddressBar'
+  | 'closeOnOutsideClick'
+  | 'expandGroupSidebar'
+>>

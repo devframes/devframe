@@ -1,6 +1,7 @@
 import type { DevframeDocksUserSettings, DevframeServerCommandEntry } from '@devframes/hub'
 import type { DevframeRpcClient } from '@devframes/hub/client'
 import type { SharedState } from 'devframe/utils/shared-state'
+import type { DocksUserSettingsDefaults } from '../../types'
 import { DEFAULT_STATE_USER_SETTINGS, HUB_EVENTS } from '@devframes/hub/constants'
 import { createSharedState } from 'devframe/utils/shared-state'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -175,7 +176,7 @@ describe('command shortcut eligibility', () => {
 
 describe('keybindings seeded by the host', () => {
   /** An RPC fixture that answers with no server commands and carries the host's `ui` config. */
-  function createRpc(settingsDefaults?: Partial<DevframeDocksUserSettings>): DevframeRpcClient {
+  function createRpc(settingsDefaults?: DocksUserSettingsDefaults): DevframeRpcClient {
     // eslint-disable-next-line slop/no-chained-type-assertions -- only shared state and the connection meta are read while the context boots.
     return {
       sharedState: {

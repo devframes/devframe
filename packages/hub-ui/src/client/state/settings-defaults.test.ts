@@ -121,4 +121,24 @@ describe('settings defaults published by the host', () => {
     expect(settings.autoCollapseEdgeToolbar).toBe(true)
     expect(settings.showDevframeInspector).toBe(false)
   })
+
+  it('ignores non-allowlisted and undefined fields in settingsDefaults at runtime', () => {
+    expect.assertions(4)
+
+    const context = createContext({
+      settingsDefaults: {
+        docksRecentLimit: undefined,
+        showIframeAddressBar: true,
+        autoCollapseEdgeToolbar: false,
+        showDevframeInspector: true,
+        docksHidden: ['dock-a'],
+      } as DevframeConnectionConfigsRegistry['ui']['settingsDefaults'],
+    })
+    const settings = useSettings(context).value
+
+    expect(settings.docksRecentLimit).toBe(3)
+    expect(settings.showIframeAddressBar).toBe(true)
+    expect(settings.autoCollapseEdgeToolbar).toBe(true)
+    expect(settings.showDevframeInspector).toBe(false)
+  })
 })
