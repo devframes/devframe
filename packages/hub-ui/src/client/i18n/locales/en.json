@@ -21,6 +21,7 @@
 
   "dock.settings": "Settings",
   "dock.unauthorized": "Unauthorized",
+  "dock.connectionError": "Connection error",
   "dock.edgePosition": "Edge position",
   "dock.floatMode": "Float mode",
   "dock.popup": "Popup",
@@ -135,6 +136,9 @@
   "auth.reissueFailed": "Could not request a new code. Please try again.",
   "auth.mismatch": "That code didn't match. Check your terminal and try again.",
   "auth.failed": "Something went wrong while authorizing. Please try again.",
+  "auth.connectionTitle": "Connection failed",
+  "auth.connectionBody": "The page could not open its connection to the server, so no authorization code was printed. Check the browser console, the page's Content-Security-Policy (connect-src), any reverse proxy, and the server logs.",
+  "auth.connectionDetail": "Details: {message}",
 
   "iframe.crossOrigin": "Cross-Origin",
   "iframe.crossOriginHint": "Cross-origin iframe",

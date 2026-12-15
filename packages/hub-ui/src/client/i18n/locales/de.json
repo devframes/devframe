@@ -21,6 +21,7 @@
 
   "dock.settings": "Einstellungen",
   "dock.unauthorized": "Nicht autorisiert",
+  "dock.connectionError": "Verbindungsfehler",
   "dock.edgePosition": "Randposition",
   "dock.floatMode": "Schwebemodus",
   "dock.popup": "Popup",
@@ -135,6 +136,9 @@
   "auth.reissueFailed": "Es konnte kein neuer Code angefordert werden. Bitte versuche es erneut.",
   "auth.mismatch": "Dieser Code stimmt nicht. Prüfe dein Terminal und versuche es erneut.",
   "auth.failed": "Bei der Autorisierung ist ein Fehler aufgetreten. Bitte versuche es erneut.",
+  "auth.connectionTitle": "Verbindung fehlgeschlagen",
+  "auth.connectionBody": "Die Seite konnte keine Verbindung zum Server herstellen, daher wurde kein Autorisierungscode ausgegeben. Prüfe die Browser-Konsole, die Content-Security-Policy (connect-src) der Seite, einen Reverse-Proxy und die Server-Logs.",
+  "auth.connectionDetail": "Details: {message}",
 
   "iframe.crossOrigin": "Fremder Ursprung",
   "iframe.crossOriginHint": "Iframe mit fremdem Ursprung",
