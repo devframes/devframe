@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { DevframeConnectionStatus } from '../connect'
-import ActionButton from '@antfu/design/components/Action/ActionButton.vue'
+import { Button } from '@ui-sdk/vue/button'
 import { computed } from 'vue'
+import { button, connectionBody, connectionDetail, connectionGlyph, connectionPanel, connectionTitle } from '../../../../design/design'
 
 const props = defineProps<{
   status: DevframeConnectionStatus
@@ -39,22 +40,22 @@ const copy = computed(() => COPY[props.status as Exclude<DevframeConnectionStatu
 <template>
   <div
     v-if="status !== 'connected' && copy"
-    class="absolute inset-0 z-nav flex flex-col items-center justify-center gap-4 p-8 text-center bg-base color-base font-sans"
+    :class="connectionPanel('absolute inset-0 z-nav color-base font-sans')"
   >
-    <div :class="copy.icon" class="text-4xl color-active" />
+    <div :class="[copy.icon, connectionGlyph(status === 'connecting')]" aria-hidden="true" />
     <div class="flex flex-col gap-1">
-      <p class="text-lg font-medium">
+      <p :class="connectionTitle()">
         {{ copy.title }}
       </p>
-      <p class="text-sm color-muted max-w-sm">
+      <p :class="connectionBody()">
         {{ copy.body }}
       </p>
-      <code v-if="error && status === 'error'" class="mt-1 max-w-sm break-words font-mono text-xs color-faint">
+      <code v-if="error && status === 'error'" :class="connectionDetail()">
         {{ error }}
       </code>
     </div>
-    <ActionButton v-if="status !== 'connecting'" variant="primary" size="sm" @click="() => location.reload()">
+    <Button v-if="status !== 'connecting'" :class="button({ variant: 'primary', size: 'sm' })" @click="() => location.reload()">
       Reload
-    </ActionButton>
+    </Button>
   </div>
 </template>

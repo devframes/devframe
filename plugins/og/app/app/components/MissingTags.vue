@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { OgHeadTag } from '../connect'
-import ActionButton from '@antfu/design/components/Action/ActionButton.vue'
-import LayoutTabs from '@antfu/design/components/Layout/LayoutTabs.vue'
+import { Button } from '@ui-sdk/vue/button'
+import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/vue/tabs'
 import { computed, shallowRef } from 'vue'
+import { button, tab, tabsList } from '../../../../../design/design'
 import { createMissingTagSnippet, tagDefinitions } from '../utils/metadata'
 
 const props = defineProps<{
@@ -28,17 +29,21 @@ async function copySnippet(): Promise<void> {
 </script>
 
 <template>
-  <section v-if="missing.length" class="border border-base rounded-lg overflow-hidden bg-base">
+  <Tabs v-if="missing.length" v-model="view" class="border border-base rounded-lg overflow-hidden bg-base">
     <header class="flex flex-wrap items-center gap-2 border-b border-base bg-secondary px3 py2">
-      <span class="i-ph-warning-duotone color-warning" />
+      <span class="i-ph-warning-duotone color-warning" aria-hidden="true" />
       <h2 class="m0 text-sm font-semibold">
         Suggestions
       </h2>
       <span class="color-muted text-xs">{{ missing.length }} missing</span>
-      <LayoutTabs v-model="view" :tabs="tabs" variant="segment" class="ml-auto" />
+      <TabsList aria-label="Suggestions view" :class="tabsList('ml-auto')">
+        <TabsTab v-for="item in tabs" :key="item.value" :value="item.value" :class="tab()">
+          {{ item.label }}
+        </TabsTab>
+      </TabsList>
     </header>
 
-    <div v-if="view === 'missing'" class="divide-y divide-base">
+    <TabsPanel value="missing" class="divide-y divide-base">
       <div v-for="item in missing" :key="item.name" class="grid gap-1 px3 py2 md:grid-cols-[9rem_1fr_auto] md:items-center">
         <a v-if="item.docs" :href="item.docs" target="_blank" rel="noreferrer" class="font-mono text-xs color-active">
           {{ item.name }}
@@ -47,13 +52,18 @@ async function copySnippet(): Promise<void> {
         <span class="color-muted text-xs">{{ item.description }}</span>
         <span class="justify-self-start rounded bg-secondary px1.5 py0.5 color-muted text-2.5 md:justify-self-end">{{ item.suggestion }}</span>
       </div>
-    </div>
+    </TabsPanel>
 
-    <div v-else class="relative p3">
+    <TabsPanel value="snippet" class="relative p3">
       <pre class="m0 overflow-auto rounded bg-secondary p3 color-base font-mono text-xs leading-relaxed"><code>{{ snippet }}</code></pre>
-      <ActionButton class="absolute right5 top5" size="sm" :icon="copied ? 'i-ph-check-duotone' : 'i-ph-copy-duotone'" @click="copySnippet">
-        {{ copied ? 'Copied' : 'Copy' }}
-      </ActionButton>
-    </div>
-  </section>
+      <Button
+        :class="button({ variant: 'outline', size: 'sm', class: 'absolute right5 top5' })"
+        aria-label="Copy Nuxt snippet"
+        @click="copySnippet"
+      >
+        <span :class="copied ? 'i-ph-check-duotone' : 'i-ph-copy-duotone'" aria-hidden="true" />
+        <span>{{ copied ? 'Copied' : 'Copy' }}</span>
+      </Button>
+    </TabsPanel>
+  </Tabs>
 </template>
