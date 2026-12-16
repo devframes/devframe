@@ -2,6 +2,7 @@
 import type { DevframeMessageAction } from '@devframes/hub'
 import type { DocksContext } from '@devframes/hub/client'
 import type { createToastStore } from '../../state/toasts'
+import { HUB_EVENTS } from '@devframes/hub/constants'
 import { computed } from 'vue'
 import { MESSAGES_DOCK_ID } from '../../constants'
 import { useMessages } from '../../state/messages'
@@ -24,18 +25,20 @@ function openMessages(toastId: string) {
   props.context?.docks.switchEntry(MESSAGES_DOCK_ID)
 }
 
-/**
- * Mirrors `@devframes/plugin-messages`'s own `onActivate` dispatch (its
- * `App.vue`): the toast's own `entry.actions` buttons behave identically to
- * the ones in the messages panel's detail view, without waiting for that
- * panel to be open. `context.docks`/`context.commands` reach the hub
- * directly here, whereas the plugin (an iframe) goes through RPC.
- */
 function dispatchAction(action: DevframeMessageAction) {
-  if (action.kind === 'activate')
-    props.context?.docks.switchEntry(action.activate.dockId)
-  else if (action.kind === 'command')
-    props.context?.commands.execute(action.command.id, ...(action.command.params ?? []))
+  const { context } = props
+  if (!context)
+    return
+
+  if (action.kind === 'activate') {
+    // The hub broadcasts the target and keeps it for panels that mount after the click.
+    if (action.activate.params && context.rpc.connectionMeta.backend !== 'static')
+      return context.rpc.call(HUB_EVENTS.rpc.docksActivate, action.activate)
+    context.docks.switchEntry(action.activate.dockId)
+  }
+  else if (action.kind === 'command') {
+    context.commands.execute(action.command.id, ...(action.command.params ?? []))
+  }
 }
 </script>
 
