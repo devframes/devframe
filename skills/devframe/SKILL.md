@@ -535,7 +535,7 @@ Gate dock / command visibility with VS Code-style expressions. The runtime + typ
 ```ts
 when: 'clientType == embedded'
 when: 'dockOpen && !paletteOpen'
-when: 'my-inspector.ready && count >= 10'
+when: 'myInspector.ready && count >= 10'
 ```
 
 Built-in context: `clientType` (`'embedded' | 'standalone'`), `dockOpen`, `paletteOpen`, `dockSelectedId`. Devframes add namespaced keys (`.` or `:` separators). `when` clauses evaluate **browser-side only** and are not enforced for agent calls - only gate a command with `when` if running it outside its UI context is safe.
