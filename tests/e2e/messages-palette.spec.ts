@@ -1,4 +1,4 @@
-import type { DevframeDocksUserSettings } from '@devframes/hub'
+import type { DevframeDockActivation, DevframeDocksUserSettings } from '@devframes/hub'
 import type { AddressInfo } from 'node:net'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
@@ -74,6 +74,52 @@ const test = base.extend<{
         : resolve()))
     }
   },
+})
+
+test('keeps dock-only toast clicks local and sends deep links to the hub', async ({ page, viewer }) => {
+  const ctx = await viewer.hub.context
+  const activations: DevframeDockActivation[] = []
+  ctx.docks.events.on(HUB_EVENTS.bus.docksActivate, activation => activations.push(activation))
+  ctx.docks.register({
+    type: 'iframe',
+    id: 'report',
+    title: 'Report',
+    icon: 'ph:file',
+    url: 'about:blank',
+  })
+  const target = {
+    dockId: 'report',
+    params: {
+      issue: { line: 12 },
+    },
+  }
+  await ctx.messages.add({
+    level: 'info',
+    message: 'Checking project',
+    status: 'loading',
+    notify: true,
+    autoDismiss: false,
+    actions: [
+      {
+        id: 'open',
+        kind: 'activate',
+        label: 'Open report',
+        activate: { dockId: 'report' },
+      },
+      {
+        id: 'issue',
+        kind: 'activate',
+        label: 'Show issue',
+        activate: target,
+      },
+    ],
+  })
+
+  await page.goto(viewer.origin)
+  await page.getByRole('button', { name: 'Open report' }).click()
+  await expect(page.locator('iframe[title="Report"]')).toBeVisible()
+  await page.getByRole('button', { name: 'Show issue' }).click()
+  await expect.poll(() => activations).toEqual([target])
 })
 
 test('forwards hub shortcuts from same-origin iframe panels while leaving focused inputs alone', async ({ page, viewer }) => {
