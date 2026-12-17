@@ -22,3 +22,7 @@ export type WhenExpression<T, S extends string> = WhenExpression$1<T, S>;
 export declare function evaluateWhen<T extends object, const E extends string>(_: E & WhenExpression$1<T, E>, _: T, _?: EvaluateWhenOptions): boolean;
 export declare function resolveContextValue<T extends Record<string, unknown>>(_: string, _: T): unknown;
 // #endregion
+
+// #region Referenced (internal)
+type WhenExpression$1<T, S extends string> = S & ValidateExpression<S, T>;
+// #endregion
