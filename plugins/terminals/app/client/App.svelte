@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { DevframeConnectionStatus, DevframeRpcClient } from 'devframe/client'
   import type { TerminalPreset, TerminalSessionInfo } from '@devframes/plugin-terminals/types'
+  import type { TerminalAppearance } from './appearance'
   import type { DotState } from './design'
   import {
     button,
@@ -21,6 +22,8 @@
   } from './design'
   import { onMount } from 'svelte'
   import { DOCKS_ACTIVE_STATE_KEY, PLUGIN_ID, PRESETS_STATE_KEY, SESSIONS_STATE_KEY } from '@devframes/plugin-terminals/constants'
+  import { readAppearance, saveAppearance } from './appearance'
+  import AppearanceDialog from './AppearanceDialog.svelte'
   import TerminalView from './TerminalView.svelte'
 
   const { rpc, autostart } = $props<{
@@ -42,6 +45,12 @@
   let activeId = $state<string | null>(null)
   let renamingId = $state<string | null>(null)
   let presetsOpen = $state(false)
+  let appearance = $state.raw(readAppearance())
+
+  function applyAppearance(next: TerminalAppearance): void {
+    appearance = next
+    saveAppearance(next)
+  }
 
   // Terminating a running process is destructive (its output stops, and for a
   // full remove, its scrollback is discarded), so it goes through this modal.
@@ -486,6 +495,7 @@
         {/if}
       </div>
     {/if}
+    <AppearanceDialog {appearance} onApply={applyAppearance} />
   </nav>
 
   <!-- Toolbar: details of the active session -->
@@ -550,7 +560,7 @@
       </div>
     {/if}
     {#each sessions as s (s.id)}
-      <TerminalView {rpc} info={s} active={activeId === s.id} {isDark} />
+      <TerminalView {rpc} info={s} active={activeId === s.id} {isDark} {appearance} />
     {/each}
   </div>
 
