@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { Terminal, type ITheme } from '@xterm/xterm'
   import { FitAddon } from '@xterm/addon-fit'
+  import { ImageAddon } from '@xterm/addon-image'
   import type { DevframeRpcClient } from 'devframe/client'
   import type { TerminalSessionInfo } from '@devframes/plugin-terminals/types'
   import type { TerminalAppearance } from './appearance'
@@ -97,6 +98,7 @@
 
     fitAddon = new FitAddon()
     terminal.loadAddon(fitAddon)
+    terminal.loadAddon(new ImageAddon())
     terminal.open(container)
     term = terminal
 
