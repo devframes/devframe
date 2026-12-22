@@ -1,4 +1,5 @@
 import type { Preview } from 'storybook-solidjs-vite'
+import '@ui-sdk/core/layer.css'
 import 'virtual:uno.css'
 import '@antfu/design/styles.css'
 import '../app/styles.css'

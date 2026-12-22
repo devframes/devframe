@@ -9,13 +9,15 @@
   import { resolveFontFamily } from './appearance'
   import '@xterm/xterm/css/xterm.css'
 
-  let { rpc, info, active, isDark, appearance }: {
+  interface Props {
     rpc: DevframeRpcClient
     info: TerminalSessionInfo
     active: boolean
     isDark: boolean
     appearance: TerminalAppearance
-  } = $props()
+  }
+
+  const { rpc, info, active, isDark, appearance }: Props = $props()
 
   const DARK_THEME: ITheme = {
     background: '#111111',

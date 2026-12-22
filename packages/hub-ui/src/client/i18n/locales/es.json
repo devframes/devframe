@@ -21,6 +21,7 @@
 
   "dock.settings": "Ajustes",
   "dock.unauthorized": "No autorizado",
+  "dock.connectionError": "Error de conexión",
   "dock.edgePosition": "Posición del borde",
   "dock.floatMode": "Modo flotante",
   "dock.popup": "Ventana emergente",
@@ -135,6 +136,9 @@
   "auth.reissueFailed": "No se pudo solicitar un código nuevo. Inténtalo de nuevo.",
   "auth.mismatch": "Ese código no coincide. Revisa tu terminal e inténtalo de nuevo.",
   "auth.failed": "Algo salió mal al autorizar. Inténtalo de nuevo.",
+  "auth.connectionTitle": "Conexión fallida",
+  "auth.connectionBody": "La página no pudo abrir su conexión con el servidor, así que no se imprimió ningún código de autorización. Revisa la consola del navegador, la Content-Security-Policy (connect-src) de la página, cualquier proxy inverso y los registros del servidor.",
+  "auth.connectionDetail": "Detalles: {message}",
 
   "iframe.crossOrigin": "Origen cruzado",
   "iframe.crossOriginHint": "iframe de origen cruzado",

@@ -21,6 +21,7 @@
 
   "dock.settings": "設定",
   "dock.unauthorized": "未認証",
+  "dock.connectionError": "接続エラー",
   "dock.edgePosition": "エッジの位置",
   "dock.floatMode": "フロートモード",
   "dock.popup": "ポップアップ",
@@ -135,6 +136,9 @@
   "auth.reissueFailed": "新しいコードを要求できませんでした。もう一度お試しください。",
   "auth.mismatch": "コードが一致しませんでした。ターミナルを確認してもう一度お試しください。",
   "auth.failed": "認証中に問題が発生しました。もう一度お試しください。",
+  "auth.connectionTitle": "接続に失敗しました",
+  "auth.connectionBody": "ページがサーバーへの接続を開けなかったため、認可コードは表示されませんでした。ブラウザーのコンソール、ページの Content-Security-Policy (connect-src)、リバースプロキシ、サーバーのログを確認してください。",
+  "auth.connectionDetail": "詳細: {message}",
 
   "iframe.crossOrigin": "クロスオリジン",
   "iframe.crossOriginHint": "クロスオリジンの iframe",
