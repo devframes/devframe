@@ -81,8 +81,11 @@
     "@devframes/hub-ui": "workspace:*",
     "@types/node": "catalog:types",
     "@types/react": "catalog:types",
+    "@types/react-dom": "catalog:types",
     "devframe": "workspace:*",
+    "happy-dom": "catalog:testing",
     "react": "catalog:frontend",
+    "react-dom": "catalog:frontend",
     "tsdown": "catalog:build"
   }
 }

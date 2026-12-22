@@ -509,6 +509,9 @@ catalogs:
     '@playwright/test':
       specifier: ^1.65.1
       version: 1.65.1
+    happy-dom:
+      specifier: ^21.0.4
+      version: 21.0.4
     tsnapi:
       specifier: ^1.6.1
       version: 1.6.1
@@ -627,7 +630,7 @@ importers:
         version: 0.6.0(@antfu/utils@9.3.0)(@iconify-json/catppuccin@1.2.17)(@tanstack/vue-virtual@3.13.51(vue@3.5.45(typescript@6.0.3)))(@unocss/core@66.13.0)(colorjs.io@0.7.1)(dompurify@3.4.18)(playwright@1.65.1)(reka-ui@2.11.0(vue@3.5.45(typescript@6.0.3)))(splitpanes@4.1.2(vue@3.5.45(typescript@6.0.3)))(unocss@66.13.0(@oxc-project/types@0.155.0)(@unocss/postcss@66.13.0(postcss@8.5.32))(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(rolldown@1.2.12)(rollup@4.68.1)(vite@8.3.8))(vue@3.5.45(typescript@6.0.3))
       '@antfu/eslint-config':
         specifier: catalog:tooling
-        version: 10.0.0(@typescript-eslint/typescript-estree@8.72.1(supports-color@10.2.2)(typescript@6.0.3))(@typescript-eslint/utils@8.72.1(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(@vue/compiler-sfc@3.5.45)(eslint-plugin-slop@0.1.3(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2)))(eslint-plugin-sonarjs@4.2.2(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2)))(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8))
+        version: 10.0.0(@typescript-eslint/typescript-estree@8.72.1(supports-color@10.2.2)(typescript@6.0.3))(@typescript-eslint/utils@8.72.1(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(@vue/compiler-sfc@3.5.45)(eslint-plugin-slop@0.1.3(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2)))(eslint-plugin-sonarjs@4.2.2(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2)))(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8))
       '@antfu/skills':
         specifier: catalog:tooling
         version: 0.1.3
@@ -711,7 +714,7 @@ importers:
         version: 0.2.17
       tsnapi:
         specifier: catalog:testing
-        version: 1.6.1(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8))
+        version: 1.6.1(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8))
       tsx:
         specifier: catalog:build
         version: 4.23.15
@@ -726,7 +729,7 @@ importers:
         version: 8.3.8(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: catalog:testing
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
       yaml:
         specifier: catalog:tooling
         version: 2.9.1
@@ -933,7 +936,7 @@ importers:
         version: 66.13.0(@oxc-project/types@0.155.0)(@unocss/postcss@66.13.0(postcss@8.5.32))(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(rolldown@1.2.12)(rollup@4.68.1)(vite@8.3.8)
       vitest:
         specifier: catalog:testing
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
       ws:
         specifier: catalog:deps
         version: 8.23.0
@@ -1065,7 +1068,7 @@ importers:
         version: 8.3.8(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: catalog:testing
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
       ws:
         specifier: catalog:deps
         version: 8.23.0
@@ -1569,7 +1572,7 @@ importers:
         version: 66.13.0(@oxc-project/types@0.155.0)(@unocss/postcss@66.13.0(postcss@8.5.32))(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(rolldown@1.2.12)(rollup@4.68.1)(vite@8.3.8)
       vitest:
         specifier: catalog:testing
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
       ws:
         specifier: catalog:deps
         version: 8.23.0
@@ -1637,7 +1640,7 @@ importers:
         version: 8.3.8(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: catalog:testing
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
       ws:
         specifier: catalog:deps
         version: 8.23.0
@@ -1893,7 +1896,7 @@ importers:
         version: 8.3.8(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: catalog:testing
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
 
   packages/json-render:
     dependencies:
@@ -1969,7 +1972,7 @@ importers:
         version: 8.3.8(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: catalog:testing
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
       vue:
         specifier: catalog:frontend
         version: 3.5.45(typescript@6.0.3)
@@ -1995,12 +1998,21 @@ importers:
       '@types/react':
         specifier: catalog:types
         version: 19.3.0
+      '@types/react-dom':
+        specifier: catalog:types
+        version: 19.3.0(@types/react@19.3.0)
       devframe:
         specifier: workspace:*
         version: link:../devframe
+      happy-dom:
+        specifier: catalog:testing
+        version: 21.0.4
       react:
         specifier: catalog:frontend
         version: 19.3.1
+      react-dom:
+        specifier: catalog:frontend
+        version: 19.3.1(react@19.3.1)
       tsdown:
         specifier: catalog:build
         version: 0.23.7(@vitejs/devtools@0.8.0)(@volar/typescript@2.4.28(typescript@6.0.3))(@vue/language-core@3.3.12)(crossws@0.4.17(srvx@1.0.5))(oxc-resolver@11.24.2)(tsx@4.23.15)(typescript@6.0.3)(vite@8.3.8)
@@ -2071,7 +2083,7 @@ importers:
         version: 8.3.8(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: catalog:testing
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
       ws:
         specifier: catalog:deps
         version: 8.23.0
@@ -2132,7 +2144,7 @@ importers:
         version: 2.11.16(@testing-library/jest-dom@6.9.1)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(solid-js@1.9.19)(supports-color@10.2.2)(vite@8.3.8)
       vitest:
         specifier: catalog:testing
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
       ws:
         specifier: catalog:deps
         version: 8.23.0
@@ -2219,7 +2231,7 @@ importers:
         version: 8.3.8(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: catalog:testing
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
       vue:
         specifier: catalog:frontend
         version: 3.5.45(typescript@6.0.3)
@@ -2288,7 +2300,7 @@ importers:
         version: 8.3.8(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: catalog:testing
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
       vue:
         specifier: catalog:frontend
         version: 3.5.45(typescript@6.0.3)
@@ -2363,7 +2375,7 @@ importers:
         version: 8.3.8(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: catalog:testing
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
       vue:
         specifier: catalog:frontend
         version: 3.5.45(typescript@6.0.3)
@@ -2459,7 +2471,7 @@ importers:
         version: 66.13.0(@oxc-project/types@0.155.0)(@unocss/postcss@66.13.0(postcss@8.5.32))(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(rolldown@1.2.12)(rollup@4.68.1)(vite@8.3.8)
       vitest:
         specifier: catalog:testing
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
       ws:
         specifier: catalog:deps
         version: 8.23.0
@@ -2531,7 +2543,7 @@ importers:
         version: 8.3.8(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: catalog:testing
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
       vue:
         specifier: catalog:frontend
         version: 3.5.45(typescript@6.0.3)
@@ -2612,7 +2624,7 @@ importers:
         version: 5.0.3(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
       vitest:
         specifier: catalog:testing
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
       vue:
         specifier: catalog:frontend
         version: 3.5.45(typescript@6.0.3)
@@ -2681,7 +2693,7 @@ importers:
         version: 8.3.8(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: catalog:testing
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
       vue:
         specifier: catalog:frontend
         version: 3.5.45(typescript@6.0.3)
@@ -2765,7 +2777,7 @@ importers:
         version: 5.0.3(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
       vitest:
         specifier: catalog:testing
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
       ws:
         specifier: catalog:deps
         version: 8.23.0
@@ -2785,7 +2797,7 @@ importers:
         version: 0.23.7(@vitejs/devtools@0.8.0)(@volar/typescript@2.4.28(typescript@6.0.3))(@vue/language-core@3.3.12)(crossws@0.4.17(srvx@1.0.5))(oxc-resolver@11.24.2)(tsx@4.23.15)(typescript@6.0.3)(vite@8.3.8)
       vitest:
         specifier: catalog:testing
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
 
   services/open:
     dependencies:
@@ -2804,7 +2816,7 @@ importers:
         version: 0.23.7(@vitejs/devtools@0.8.0)(@volar/typescript@2.4.28(typescript@6.0.3))(@vue/language-core@3.3.12)(crossws@0.4.17(srvx@1.0.5))(oxc-resolver@11.24.2)(tsx@4.23.15)(typescript@6.0.3)(vite@8.3.8)
       vitest:
         specifier: catalog:testing
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
 
   services/shiki:
     dependencies:
@@ -2823,7 +2835,7 @@ importers:
         version: 0.23.7(@vitejs/devtools@0.8.0)(@volar/typescript@2.4.28(typescript@6.0.3))(@vue/language-core@3.3.12)(crossws@0.4.17(srvx@1.0.5))(oxc-resolver@11.24.2)(tsx@4.23.15)(typescript@6.0.3)(vite@8.3.8)
       vitest:
         specifier: catalog:testing
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
 
   starter:
     dependencies:
@@ -2842,7 +2854,7 @@ importers:
     devDependencies:
       '@antfu/eslint-config':
         specifier: ^10.0.0
-        version: 10.0.0(@typescript-eslint/typescript-estree@8.72.1(supports-color@10.2.2)(typescript@6.0.3))(@typescript-eslint/utils@8.72.1(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(@vue/compiler-sfc@3.5.45)(eslint-plugin-slop@0.1.3(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2)))(eslint-plugin-sonarjs@4.2.2(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2)))(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8))
+        version: 10.0.0(@typescript-eslint/typescript-estree@8.72.1(supports-color@10.2.2)(typescript@6.0.3))(@typescript-eslint/utils@8.72.1(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(@vue/compiler-sfc@3.5.45)(eslint-plugin-slop@0.1.3(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2)))(eslint-plugin-sonarjs@4.2.2(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2)))(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8))
       '@playwright/test':
         specifier: ^1.65.1
         version: 1.65.1
@@ -2866,7 +2878,7 @@ importers:
         version: 8.3.8(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: ^5.1.0
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
       ws:
         specifier: ^8.23.0
         version: 8.23.0
@@ -6768,6 +6780,9 @@ packages:
   '@types/web-bluetooth@0.0.21':
     resolution: {integrity: sha512-oIQLCGWtcFZy2JW77j9k8nHzAOpqMHLQejDA48XXMWH6tjCQHz5RCFz1bzsmROyL6PUm+LLnUiI4BCn221inxA==}
 
+  '@types/whatwg-mimetype@3.0.2':
+    resolution: {integrity: sha512-c2AKvDT8ToxLIOUlN51gTiHXflsfIFisS4pO7pDPoKouJCESkhZnEy623gwP9laCy5lnLDAw1vAzu2vM2YLOrA==}
+
   '@types/ws@8.18.2':
     resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
@@ -7783,6 +7798,10 @@ packages:
 
   buffer-from@1.1.2:
     resolution: {integrity: sha512-E+XQCRwSbaaiChtv6k6Dwgc+bx+Bs6vuKJHHl5kox/BaKbhiXzqQOwK4cO22yElGp2OCmjwVhT3HmxgyPGnJfQ==}
+
+  buffer-image-size@0.6.4:
+    resolution: {integrity: sha512-nEh+kZOPY1w+gcCMobZ6ETUp9WfibndnosbpwB1iJk/8Gt5ZF2bhS6+B6bPYz424KtwsR6Rflc3tCz1/ghX2dQ==}
+    engines: {node: '>=4.0'}
 
   buffer@6.0.3:
     resolution: {integrity: sha512-FTiCpNxtwiZZHEZbcbTIcZjERVICn9yq/pDFkTl95/AxzD1naBctN7YO68riM/gLSDY7sdrMby8hofADYuuqOA==}
@@ -9245,6 +9264,10 @@ packages:
         optional: true
       ocache:
         optional: true
+
+  happy-dom@21.0.4:
+    resolution: {integrity: sha512-tFm+GaLBgo6o0awHnvHaNoraVo27qJ+2tZEtZ+cIa08hXbeitrxAJajLI05hsUy/2/YTKcUjQYzHe5mCcraLBw==}
+    engines: {node: '>=20.0.0'}
 
   harfbuzzjs@0.10.0:
     resolution: {integrity: sha512-SN8LVwCOzvTq3OPNd0+EAghgXugItz56wst567D1vs7LnnKGWprhi3EG58aVOBwhN8HEbQxL4I9NDWkcXUutRw==}
@@ -12355,6 +12378,10 @@ packages:
   webpack-virtual-modules@0.6.2:
     resolution: {integrity: sha512-66/V2i5hQanC51vBQKPH4aI8NMAcBW59FVBs+rC7eGHupMyfn34q7rZIE+ETlJ+XTevqfUhVVBgSUNSW2flEUQ==}
 
+  whatwg-mimetype@3.0.0:
+    resolution: {integrity: sha512-nt+N2dzIutVRxARx1nghPKGv1xHikU7HKdfafKkLNLindmPU/ch3U31NOCGGA/dmPcmb1VlofO0vnKAcsm0o/Q==}
+    engines: {node: '>=12'}
+
   whatwg-url@5.0.0:
     resolution: {integrity: sha512-saE57nupxk6v3HY35+jzBwYa0rKSy0XR8JSxZPwgLr7ys0IBzhGviA1/TUGJLmSVqs8pb9AnvICXEuOHLprYTw==}
 
@@ -12575,7 +12602,7 @@ snapshots:
       reka-ui: 2.11.0(vue@3.5.45(typescript@6.0.3))
       splitpanes: 4.1.2(vue@3.5.45(typescript@6.0.3))
 
-  '@antfu/eslint-config@10.0.0(@typescript-eslint/typescript-estree@8.72.1(supports-color@10.2.2)(typescript@6.0.3))(@typescript-eslint/utils@8.72.1(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(@vue/compiler-sfc@3.5.45)(eslint-plugin-slop@0.1.3(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2)))(eslint-plugin-sonarjs@4.2.2(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2)))(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8))':
+  '@antfu/eslint-config@10.0.0(@typescript-eslint/typescript-estree@8.72.1(supports-color@10.2.2)(typescript@6.0.3))(@typescript-eslint/utils@8.72.1(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(@vue/compiler-sfc@3.5.45)(eslint-plugin-slop@0.1.3(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2)))(eslint-plugin-sonarjs@4.2.2(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2)))(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8))':
     dependencies:
       '@antfu/install-pkg': 2.1.0
       '@clack/prompts': 1.8.1
@@ -12585,7 +12612,7 @@ snapshots:
       '@stylistic/eslint-plugin': 5.10.0(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))
       '@typescript-eslint/eslint-plugin': 8.72.1(@typescript-eslint/parser@8.72.1(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       '@typescript-eslint/parser': 8.72.1(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
-      '@vitest/eslint-plugin': 1.6.28(@typescript-eslint/eslint-plugin@8.72.1(@typescript-eslint/parser@8.72.1(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8))
+      '@vitest/eslint-plugin': 1.6.28(@typescript-eslint/eslint-plugin@8.72.1(@typescript-eslint/parser@8.72.1(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8))
       ansis: 4.4.0
       cac: 7.1.0
       eslint: 10.15.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -16962,6 +16989,8 @@ snapshots:
 
   '@types/web-bluetooth@0.0.21': {}
 
+  '@types/whatwg-mimetype@3.0.2': {}
+
   '@types/ws@8.18.2':
     dependencies:
       '@types/node': 26.6.6
@@ -17737,7 +17766,7 @@ snapshots:
       - '@vitejs/devtools'
       - crossws
 
-  '@vitest/eslint-plugin@1.6.28(@typescript-eslint/eslint-plugin@8.72.1(@typescript-eslint/parser@8.72.1(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8))':
+  '@vitest/eslint-plugin@1.6.28(@typescript-eslint/eslint-plugin@8.72.1(@typescript-eslint/parser@8.72.1(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8))':
     dependencies:
       '@typescript-eslint/scope-manager': 8.72.1
       '@typescript-eslint/utils': 8.72.1(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
@@ -17745,7 +17774,7 @@ snapshots:
     optionalDependencies:
       '@typescript-eslint/eslint-plugin': 8.72.1(@typescript-eslint/parser@8.72.1(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
       typescript: 6.0.3
-      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
     transitivePeerDependencies:
       - supports-color
 
@@ -18396,6 +18425,10 @@ snapshots:
   buffer-crc32@1.0.0: {}
 
   buffer-from@1.1.2: {}
+
+  buffer-image-size@0.6.4:
+    dependencies:
+      '@types/node': 26.6.6
 
   buffer@6.0.3:
     dependencies:
@@ -20009,6 +20042,19 @@ snapshots:
     optionalDependencies:
       crossws: 0.4.17(srvx@1.0.6)
       ocache: 0.3.0
+
+  happy-dom@21.0.4:
+    dependencies:
+      '@types/node': 26.6.6
+      '@types/whatwg-mimetype': 3.0.2
+      '@types/ws': 8.18.2
+      buffer-image-size: 0.6.4
+      entities: 7.0.1
+      whatwg-mimetype: 3.0.0
+      ws: 8.23.0
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
 
   harfbuzzjs@0.10.0: {}
 
@@ -23932,7 +23978,7 @@ snapshots:
 
   tslib@2.8.1: {}
 
-  tsnapi@1.6.1(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)):
+  tsnapi@1.6.1(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)):
     dependencies:
       '@devframes/service-shiki': link:services/shiki
       '@vitest/utils': 5.1.0
@@ -23942,7 +23988,7 @@ snapshots:
       oxc-parser: 0.156.0
       tinyglobby: 0.2.17
     optionalDependencies:
-      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8)
 
   tsx@4.23.15:
     dependencies:
@@ -24888,7 +24934,7 @@ snapshots:
       - '@vitejs/devtools'
       - crossws
 
-  vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8):
+  vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(happy-dom@21.0.4)(vite@8.3.8):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.0(@vitejs/devtools@0.8.0)(crossws@0.4.17(srvx@1.0.5))(vite@8.3.8)
@@ -24907,6 +24953,7 @@ snapshots:
     optionalDependencies:
       '@opentelemetry/api': 1.9.1
       '@types/node': 26.6.6
+      happy-dom: 21.0.4
     transitivePeerDependencies:
       - '@vitejs/devtools'
       - crossws
@@ -25101,6 +25148,8 @@ snapshots:
   webidl-conversions@3.0.1: {}
 
   webpack-virtual-modules@0.6.2: {}
+
+  whatwg-mimetype@3.0.0: {}
 
   whatwg-url@5.0.0:
     dependencies:
