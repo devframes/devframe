@@ -101,6 +101,7 @@ export function RpcProvider({
               ? err
               : new Error(String(err)),
           })
+          cleanup.push(() => publish(INITIAL))
         }
       },
     )

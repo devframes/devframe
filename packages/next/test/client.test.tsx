@@ -189,6 +189,25 @@ it('never exposes a closed connection when Activity shows the provider again', a
   expect(observe).toHaveBeenLastCalledWith(second.rpc, { status: 'connected', error: null })
 })
 
+it('resets a connection error when Activity hides and shows the provider again', async () => {
+  const first = connection()
+  const second = connection()
+  const error = new Error('Connection failed')
+  function show(mode: 'visible' | 'hidden') {
+    act(() => root.render(<Activity mode={mode}><RpcProvider><Consumer /></RpcProvider></Activity>))
+  }
+
+  show('visible')
+  await act(async () => first.reject(error))
+  expect(observe).toHaveBeenLastCalledWith(null, { status: 'error', error })
+  show('hidden')
+  observe.mockClear()
+  show('visible')
+  expect(observe).toHaveBeenNthCalledWith(1, null, { status: 'connecting', error: null })
+  await act(async () => second.resolve())
+  expect(observe).toHaveBeenLastCalledWith(second.rpc, { status: 'connected', error: null })
+})
+
 it('keeps the second StrictMode connection when the first resolves last', async () => {
   const first = connection()
   const second = connection()
