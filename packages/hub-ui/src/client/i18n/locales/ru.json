@@ -21,6 +21,7 @@
 
   "dock.settings": "Настройки",
   "dock.unauthorized": "Не авторизовано",
+  "dock.connectionError": "Ошибка подключения",
   "dock.edgePosition": "Положение у края",
   "dock.floatMode": "Плавающий режим",
   "dock.popup": "Отдельное окно",
@@ -135,6 +136,9 @@
   "auth.reissueFailed": "Не удалось запросить новый код. Попробуйте ещё раз.",
   "auth.mismatch": "Код не совпадает. Проверьте терминал и попробуйте ещё раз.",
   "auth.failed": "При авторизации произошла ошибка. Попробуйте ещё раз.",
+  "auth.connectionTitle": "Не удалось подключиться",
+  "auth.connectionBody": "Страница не смогла открыть соединение с сервером, поэтому код авторизации не был выведен. Проверьте консоль браузера, Content-Security-Policy (connect-src) страницы, обратный прокси и логи сервера.",
+  "auth.connectionDetail": "Подробности: {message}",
 
   "iframe.crossOrigin": "Другой источник",
   "iframe.crossOriginHint": "iframe из другого источника",
