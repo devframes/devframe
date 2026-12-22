@@ -517,6 +517,7 @@
                     {...tooltipProps}
                     class={iconButton({ variant: 'ghost', size: 'sm' })}
                     aria-label="Restart session"
+                    data-agent-confirm={s.status === 'running' ? `Terminate and restart running terminal ${displayName(s)}` : undefined}
                     onclick={() => restartSession(s.id)}
                   >
                     <span class="i-ph-arrow-clockwise-duotone" aria-hidden="true"></span>
