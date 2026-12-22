@@ -4,22 +4,8 @@ import { createRequire } from 'node:module'
 import { dirname, relative, resolve, sep } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
-import { defineDiagnostics } from 'devframe/utils/nostics'
 import { execSync } from 'tinyexec'
 import { isAlias, isMap, isScalar, parseDocument, visit } from 'yaml'
-
-const diagnostics = defineDiagnostics({
-  docsBase: 'https://devfra.me/errors',
-  codes: {
-    DF0087: {
-      why: (p: { reason: string }) => `Ecosystem CI failed. ${p.reason}`,
-    },
-  },
-})
-
-function fail(reason: string): never {
-  throw diagnostics.DF0087({ reason })
-}
 
 const rootDir = resolve(import.meta.dirname, '..')
 const ecosystemDir = resolve(rootDir, '.ecosystem')
@@ -66,10 +52,10 @@ async function resolveRef(): Promise<string> {
 
   const res = await fetch(RELEASES_API, { headers })
   if (!res.ok)
-    fail(`Failed to query latest release: ${res.status} ${res.statusText}`)
+    throw new Error(`Failed to query latest release: ${res.status} ${res.statusText}`)
   const data = await res.json() as { tag_name?: string }
   if (!data.tag_name)
-    fail('GitHub release payload missing tag_name')
+    throw new Error('GitHub release payload missing tag_name')
   return data.tag_name
 }
 
@@ -88,7 +74,7 @@ function packDevframe(): string {
 
   const tarball = resolve(ecosystemDir, expected)
   if (!existsSync(tarball))
-    fail(`Expected packed tarball not found: ${tarball}`)
+    throw new Error(`Expected packed tarball not found: ${tarball}`)
   return tarball
 }
 
@@ -116,16 +102,16 @@ function patchWorkspace(tarball: string): void {
   const path = resolve(devtoolsDir, 'pnpm-workspace.yaml')
   const doc = parseDocument(readFileSync(path, 'utf8'))
   if (doc.errors.length || !isMap(doc.contents))
-    fail(`Invalid ${path}. ${doc.errors.join(' ')}`)
+    throw new Error(`Invalid ${path}. ${doc.errors.join(' ')}`)
 
   const overrides = doc.get('overrides', true)
   if (overrides !== undefined && (!isMap(overrides) || overrides.anchor))
-    fail('Expected overrides to be a standalone mapping in pnpm-workspace.yaml.')
+    throw new Error('Expected overrides to be a standalone mapping in pnpm-workspace.yaml.')
 
   const key = ['overrides', 'devframe']
   const previous = doc.getIn(key, true)
   if (previous !== undefined && !isScalar(previous) && !isAlias(previous))
-    fail('Expected a scalar or alias for overrides.devframe.')
+    throw new Error('Expected a scalar or alias for overrides.devframe.')
 
   // Move the shared version to its first use so later aliases still resolve.
   if (isScalar(previous) && previous.anchor) {
@@ -156,7 +142,7 @@ function verifyDevframe(tarball: string): void {
   const consumer = resolve(devtoolsDir, 'packages/core')
   const manifest = resolve(consumer, 'package.json')
   if (!readManifest(manifest).dependencies?.devframe)
-    fail('Expected packages/core to depend on devframe.')
+    throw new Error('Expected packages/core to depend on devframe.')
 
   // A fresh Node process avoids the tsx path aliases in this repository.
   const entry = fileURLToPath(execFileSync(process.execPath, [
@@ -166,7 +152,7 @@ function verifyDevframe(tarball: string): void {
   ], { cwd: consumer, encoding: 'utf8' }))
   const installed = dirname(createRequire(manifest).resolve('devframe/package.json'))
   if (!installed.startsWith(devtoolsDir + sep) || !entry.startsWith(installed + sep))
-    fail(`Unexpected devframe entry at ${entry} for packages/core.`)
+    throw new Error(`Unexpected devframe entry at ${entry} for packages/core.`)
 
   const temp = mkdtempSync(resolve(ecosystemDir, 'packed-'))
   try {
@@ -180,7 +166,7 @@ function verifyDevframe(tarball: string): void {
       const source = resolve(packed, file)
       const target = resolve(installed, file)
       if (!existsSync(source) || !existsSync(target) || !readFileSync(source).equals(readFileSync(target)))
-        fail(`Installed file ${target} differs from ${tarball}.`)
+        throw new Error(`Installed file ${target} differs from ${tarball}.`)
     }
     log(`Verified packed devframe for packages/core at ${entry}`)
   }
@@ -207,11 +193,8 @@ function log(msg: string): void {
 }
 
 main().catch((err) => {
-  process.exitCode = 1
-  if (err?.code === 'DF0087')
-    return
-  const reason = err instanceof Error
+  console.error(err instanceof Error
     ? err.message
-    : String(err)
-  diagnostics.DF0087({ reason }, { method: 'error' })
+    : err)
+  process.exitCode = 1
 })

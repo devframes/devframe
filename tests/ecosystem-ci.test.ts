@@ -55,8 +55,6 @@ ${overrides}`)
       cwd: root,
       env: {
         ...process.env,
-        // Load devframe/utils/nostics through the same alias as the real script.
-        TSX_TSCONFIG_PATH: resolve(import.meta.dirname, '../tsconfig.json'),
         ECOSYSTEM_KEEP: '1',
         ECOSYSTEM_DEVFRAME_REF: 'fixture',
       },
@@ -108,7 +106,7 @@ it.each(['changed', 'extra'])('stops before postinstall when the same version ha
   const { run, built } = fixture('overrides:\n  devframe@1.0.0: file:./devframe-1.0.0.tgz\n', difference === 'extra')
   const { status, output } = run()
   expect(status, output).toBe(1)
-  expect(output).toMatch(/DF0087.*marker\.js\b/s)
+  expect(output).toMatch(/Installed file .*marker\.js differs from/)
   expect(existsSync(built)).toBe(false)
 }, 15000)
 
@@ -116,7 +114,7 @@ it('rejects unsupported overrides before install', () => {
   const { run, workspace } = fixture('overrides: []\n')
   const { status, output } = run()
   expect(status).toBe(1)
-  expect(output).toMatch(/DF0087.*overrides/s)
+  expect(output).toContain('Expected overrides to be a standalone mapping in pnpm-workspace.yaml.')
   expect(output).not.toContain('$ pnpm install')
   expect(readFileSync(workspace, 'utf8')).toContain('overrides: []')
 })
