@@ -75,7 +75,8 @@
     "turbo": "catalog:build",
     "typescript": "catalog:tooling",
     "vite": "catalog:build",
-    "vitest": "catalog:testing"
+    "vitest": "catalog:testing",
+    "yaml": "catalog:tooling"
   },
   "simple-git-hooks": {
     "pre-commit": "pnpm i --frozen-lockfile --ignore-scripts --offline && npx nano-staged"
