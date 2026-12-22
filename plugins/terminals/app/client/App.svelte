@@ -410,6 +410,7 @@
                 </TabsTab>
                 <Button
                   aria-label={`Close terminal ${displayName(s)}`}
+                  data-agent-confirm={s.status !== 'running' ? `Remove terminal ${displayName(s)} and discard its scrollback` : undefined}
                   class="absolute right-1 inline-flex items-center justify-center rounded p-0.5 op0 group-hover:op60 focus-visible:op100 hover:op100! transition-opacity shrink-0"
                   onclick={() => removeSession(s.id)}
                 >
@@ -445,6 +446,7 @@
                 {...props}
                 class={button({ variant: 'outline', size: 'sm', class: 'shrink-0' })}
                 aria-label="Clear exited sessions"
+                data-agent-confirm={`Remove all ${exitedCount} stopped terminal session(s) and discard their scrollback`}
                 onclick={() => clearExited()}
               >
                 <span class="i-ph-broom-duotone" aria-hidden="true"></span>
@@ -551,6 +553,7 @@
                     {...tooltipProps}
                     class={iconButton({ variant: 'ghost', size: 'sm' })}
                     aria-label="Remove session"
+                    data-agent-confirm={`Remove terminal ${displayName(s)} and discard its scrollback`}
                     onclick={() => removeSession(s.id)}
                   >
                     <span class="i-ph-trash-duotone" aria-hidden="true"></span>

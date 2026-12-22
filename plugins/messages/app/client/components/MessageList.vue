@@ -50,6 +50,7 @@ const emit = defineEmits<{
                 <Button
                   v-bind="triggerProps"
                   :aria-label="`Dismiss message ${entry.message}`"
+                  :data-agent-confirm="`Dismisses message ${entry.message}`"
                   class="btn-icon-compact w-auto! h-auto! p-[0.25em] op0 group-hover:op100 focus-visible:op100 flex-none text-xs"
                   @click="emit('dismiss', entry.id)"
                 >

@@ -151,6 +151,7 @@ function invokeTool(name: string): void {
                 <Button
                   :class="button({ variant: 'primary', size: 'sm' })"
                   :disabled="pending[toolKey(tool.name)]"
+                  :data-agent-confirm="`Invoke WebMCP tool ${tool.name}`"
                   @click="invokeTool(tool.name)"
                 >
                   <span :class="pending[toolKey(tool.name)] ? 'i-ph-circle-notch animate-spin' : 'i-ph-play-duotone'" aria-hidden="true" />

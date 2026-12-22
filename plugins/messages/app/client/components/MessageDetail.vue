@@ -56,6 +56,7 @@ function filePositionLabel(pos: NonNullable<DevframeMessageEntry['filePosition']
             <Button
               v-bind="triggerProps"
               aria-label="Dismiss selected message"
+              :data-agent-confirm="`Dismisses message ${entry.message}`"
               class="btn-icon w-auto! h-auto! p-[0.5em]"
               @click="emit('dismiss', entry.id)"
             >

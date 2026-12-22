@@ -63,6 +63,7 @@ const clickable = computed(() =>
           <Button
             :class="button({ variant: 'primary', size: 'sm' })"
             :disabled="pending[cmd.id] || isStatic"
+            :data-agent-confirm="`Run command ${cmd.title} (${cmd.id})`"
             @click.stop="emit('execute', cmd)"
           >
             <span :class="pending[cmd.id] ? 'i-ph-circle-notch animate-spin' : 'i-ph-play-duotone'" aria-hidden="true" />

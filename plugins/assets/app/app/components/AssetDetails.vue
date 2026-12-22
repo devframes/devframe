@@ -328,6 +328,7 @@ function openInBrowser(): void {
             <Input
               v-model="newName"
               placeholder="New name"
+              :data-agent-confirm="`Renames ${asset.path} in the assets directory`"
               :class="input()"
               @keydown.enter="handleRename"
             />
@@ -339,6 +340,7 @@ function openInBrowser(): void {
             <Button
               :class="button({ variant: 'primary' })"
               :disabled="busy || !newName.trim()"
+              :data-agent-confirm="`Renames ${asset.path} in the assets directory`"
               @click="handleRename"
             >
               Save name

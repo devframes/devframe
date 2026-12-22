@@ -273,7 +273,15 @@ export function StatusPanelView(props: StatusPanelViewProps) {
                 aria-label="Commit message"
               />
               {note && <p className="text-error text-xs">{note}</p>}
-              <Button size="sm" className="tabular-nums" onClick={onCommit} disabled={busy || message.trim().length === 0}>
+              <Button
+                size="sm"
+                className="tabular-nums"
+                data-agent-confirm={`Create a git commit with ${data.staged.length} staged file${data.staged.length === 1
+                  ? ''
+                  : 's'}`}
+                onClick={onCommit}
+                disabled={busy || message.trim().length === 0}
+              >
                 {`Commit ${data.staged.length} file${data.staged.length === 1
                   ? ''
                   : 's'}`}
