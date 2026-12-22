@@ -75,7 +75,7 @@ export function tabsList(extra?: string): string {
 
 export function tab(extra?: string): string {
   return cx(
-    'px-3 py-1 rounded-md text-sm color-muted inline-flex gap-1.5 items-center whitespace-nowrap select-none cursor-pointer transition outline-none hover:color-base focus-visible:ring-2 focus-visible:ring-primary-500/40 data-[state=active]:bg-base data-[state=active]:color-base data-[state=active]:shadow-sm',
+    'px-3 py-1 rounded-md text-sm color-muted inline-flex gap-1.5 items-center whitespace-nowrap select-none cursor-pointer transition outline-none hover:color-base focus-visible:ring-2 focus-visible:ring-primary-500/40 data-[state=active]:bg-base data-[state=active]:color-base data-[state=active]:shadow-sm data-[selected]:bg-base data-[selected]:color-base data-[selected]:shadow-sm data-[checked]:bg-base data-[checked]:color-base data-[checked]:shadow-sm',
     extra,
   )
 }
@@ -83,7 +83,7 @@ export function tab(extra?: string): string {
 export interface NavTabProps { active?: boolean, class?: string }
 export function navTab({ active = false, class: extra }: NavTabProps = {}): string {
   return cx(
-    'relative inline-flex items-center gap-1.5 max-w-52 px-2 py-1 rounded-md border border-transparent text-sm op-fade select-none cursor-pointer transition hover:op100 hover:bg-active',
+    'relative inline-flex items-center gap-1.5 max-w-52 px-2 py-1 rounded-md border border-transparent text-sm op-fade select-none cursor-pointer transition hover:op100 hover:bg-active data-[selected]:op100! data-[selected]:bg-active data-[selected]:border-base! data-[selected]:color-base data-[pressed]:op100! data-[pressed]:bg-active data-[pressed]:border-base! data-[pressed]:color-base',
     active && 'op100! bg-active border-base! color-base',
     extra,
   )
@@ -224,11 +224,11 @@ export function card(extra?: string): string {
 }
 
 export function modalBackdrop(extra?: string): string {
-  return cx('fixed inset-0 z-modal-backdrop grid place-items-center p-4 bg-black/40 backdrop-blur-sm', extra)
+  return cx('fixed inset-0 z-modal-backdrop grid place-items-center p-4 bg-black/40 backdrop-blur-sm transition-opacity duration-150 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0', extra)
 }
 
 export function modalCard(extra?: string): string {
-  return cx('z-modal-content w-full max-w-sm flex flex-col gap-3 p-4 rounded-xl border border-base bg-base shadow-lg', extra)
+  return cx('z-modal-content w-full max-w-sm flex flex-col gap-3 p-4 rounded-xl border border-base bg-base shadow-lg transition-[opacity,transform] duration-150 data-[starting-style]:opacity-0 data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[ending-style]:scale-95', extra)
 }
 
 export function panel(extra?: string): string {
@@ -255,4 +255,39 @@ export function dot(state: DotState, extra?: string): string {
 
 export function spinner(extra?: string): string {
   return cx('inline-block size-4 rounded-full border-2 border-current border-t-transparent animate-spin', extra)
+}
+
+export function toggle(extra?: string): string {
+  return cx(
+    'btn-action data-[pressed]:color-active data-[pressed]:border-active! data-[pressed]:bg-active data-[pressed]:op100! data-[disabled]:pointer-events-none data-[disabled]:op30!',
+    extra,
+  )
+}
+
+export function popup(extra?: string): string {
+  return cx(
+    'z-dropdown rounded-lg border border-base bg-base p-1 text-sm color-base shadow-lg outline-none transition-[opacity,transform] duration-150 data-[starting-style]:opacity-0 data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[ending-style]:scale-95',
+    extra,
+  )
+}
+
+export function popupItem(extra?: string): string {
+  return cx(
+    'flex items-center gap-2 rounded-md px-2 py-1.5 text-sm color-base cursor-pointer select-none outline-none transition data-[highlighted]:bg-active data-[selected]:color-active data-[disabled]:pointer-events-none data-[disabled]:op40',
+    extra,
+  )
+}
+
+export function tooltip(extra?: string): string {
+  return cx(
+    'z-tooltip rounded-md border border-base bg-tooltip px-2 py-1 text-xs color-base shadow-md pointer-events-none transition-opacity duration-100 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0',
+    extra,
+  )
+}
+
+export function resizableHandle(extra?: string): string {
+  return cx(
+    'relative shrink-0 bg-active transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 data-[orientation=horizontal]:w-px data-[orientation=horizontal]:cursor-col-resize data-[orientation=vertical]:h-px data-[orientation=vertical]:cursor-row-resize data-[hovering]:bg-primary-500/40 data-[dragging]:bg-primary-500',
+    extra,
+  )
 }

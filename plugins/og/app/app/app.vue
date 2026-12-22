@@ -5,9 +5,6 @@ import MissingTags from './components/MissingTags.vue'
 import SocialPreview from './components/SocialPreview.vue'
 import ViewerToolbar from './components/ViewerToolbar.vue'
 import { useOgViewer } from './composables/useOgViewer'
-import 'virtual:uno.css'
-import '@antfu/design/styles.css'
-import './assets/main.css'
 
 const viewer = useOgViewer()
 

@@ -1,20 +1,36 @@
 <script setup lang="ts">
 import type { FilterOptions, Query, SavedQuery, SavedQueryScope } from '@devframes/plugin-data-inspector/engine'
-import ActionButton from '@antfu/design/components/Action/ActionButton.vue'
-import ActionIconButton from '@antfu/design/components/Action/ActionIconButton.vue'
-import ActionToggleGroup from '@antfu/design/components/Action/ActionToggleGroup.vue'
-import FormTextInput from '@antfu/design/components/Form/FormTextInput.vue'
-import OverlayModal from '@antfu/design/components/Overlay/OverlayModal.vue'
+import {
+  AlertDialog,
+  AlertDialogBackdrop,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@ui-sdk/vue/alert-dialog'
+import { Button } from '@ui-sdk/vue/button'
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from '@ui-sdk/vue/dialog'
+import { Field, FieldLabel } from '@ui-sdk/vue/field'
+import { Input } from '@ui-sdk/vue/input'
+import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/vue/segmented-control'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/vue/tooltip'
 import { computed, ref } from 'vue'
+import { button, input, modalBackdrop, modalCard, tab, tooltip } from '../../../../design/design'
 
 const props = defineProps<{
   saved: SavedQuery[]
-  /** Suggested queries provided by the active data source (read-only). */
   suggested: Query[]
-  /** The current editor state, captured when the dialog saves. */
   currentQuery: string
   currentFilters: Required<FilterOptions>
-  /** Static mode: persistence is unavailable, hide save/delete affordances. */
   readonly?: boolean
 }>()
 
@@ -29,24 +45,21 @@ const title = ref('')
 const description = ref('')
 const scope = ref<SavedQueryScope>('project')
 
-const scopeOptions = [
+const scopeOptions: Array<{ value: SavedQueryScope, label: string, icon: string }> = [
   { value: 'project', label: 'Just me', icon: 'i-ph:user-duotone' },
   { value: 'workspace', label: 'Shared with team', icon: 'i-ph:users-three-duotone' },
 ]
 
-/** All filter options with their current state, since the modal shows every one. */
 const filterStates = computed(() => [
   { label: 'Exclude functions', on: props.currentFilters.excludeFunctions },
   { label: 'Exclude _ props', on: props.currentFilters.excludeUnderscoreProps },
   { label: 'Exclude $ props', on: props.currentFilters.excludeDollarProps },
 ])
 
-/** Suggested and saved queries unified into one list shape. */
 interface ListEntry {
   key: string
   recipe: Query
   icon: string
-  /** Set for saved entries only, driving the scope badge and delete button. */
   saved?: SavedQuery
 }
 
@@ -64,10 +77,15 @@ const entries = computed<ListEntry[]>(() => [
   })),
 ])
 
-function openDialog(): void {
-  title.value = ''
-  description.value = ''
-  dialogOpen.value = true
+function entryLabel(entry: ListEntry): string {
+  return entry.recipe.title ?? (entry.recipe.query || '$ (entire object)')
+}
+
+function onDialogOpenChange(open: boolean): void {
+  if (open) {
+    title.value = ''
+    description.value = ''
+  }
 }
 
 function submit(): void {
@@ -84,7 +102,6 @@ interface FilterBadge {
   title: string
 }
 
-/** The filters a recipe carries, as pretty pill badges. */
 function filterBadges(entry: Query): FilterBadge[] {
   const out: FilterBadge[] = []
   if (entry.excludeFunctions)
@@ -105,84 +122,168 @@ function filterBadges(entry: Query): FilterBadge[] {
       </div>
       <span v-if="saved.length + suggested.length" class="text-xs op-fade font-mono tabular-nums">({{ saved.length + suggested.length }})</span>
       <div class="flex-1" />
-      <ActionButton v-if="!readonly" class="text-sm" icon="i-ph:bookmark-simple-duotone" @click="openDialog">
-        Save query
-      </ActionButton>
+      <Dialog v-if="!readonly" v-model:open="dialogOpen" @open-change="onDialogOpenChange">
+        <DialogTrigger class="btn-action text-sm">
+          <span class="i-ph:bookmark-simple-duotone" aria-hidden="true" />
+          <span>Save query</span>
+        </DialogTrigger>
+        <DialogBackdrop :class="modalBackdrop()" />
+        <DialogContent :class="modalCard('fixed inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] max-w-lg w-[min(32rem,calc(100%-2rem))] p-0 gap-0 overflow-hidden')">
+          <header class="px-3 py-2 border-b border-base flex shrink-0 gap-2 items-start justify-between">
+            <div class="min-w-0">
+              <DialogTitle class="color-base font-medium">
+                Save query
+              </DialogTitle>
+              <DialogDescription class="text-sm op-fade">
+                Stores the query text together with the active filter options.
+              </DialogDescription>
+            </div>
+            <DialogClose class="btn-icon shrink-0 h-7 w-7" aria-label="Close save query dialog">
+              <span class="i-ph:x" aria-hidden="true" />
+            </DialogClose>
+          </header>
+
+          <div class="p-3 flex-1 overflow-auto flex flex-col gap-3">
+            <div class="px-3 py-2 rounded-lg bg-secondary border border-base font-mono text-xs whitespace-pre-wrap break-all max-h-24 overflow-auto">
+              {{ currentQuery.trim() || '$' }}
+            </div>
+            <div class="flex items-center gap-3 flex-wrap text-xs">
+              <span class="color-muted">Filters:</span>
+              <span
+                v-for="state in filterStates"
+                :key="state.label"
+                class="flex items-center gap-1"
+                :class="state.on ? 'color-base' : 'color-faint'"
+              >
+                <span :class="state.on ? 'i-ph:check-circle-duotone color-active' : 'i-ph:circle-duotone'" aria-hidden="true" />
+                {{ state.label }}
+              </span>
+            </div>
+            <Field class="flex flex-col gap-1">
+              <FieldLabel class="sr-only">
+                Query title
+              </FieldLabel>
+              <Input
+                v-model="title"
+                placeholder="Title (optional, becomes the storage id)"
+                :class="input()"
+              />
+            </Field>
+            <Field class="flex flex-col gap-1">
+              <FieldLabel class="sr-only">
+                Query description
+              </FieldLabel>
+              <Input
+                v-model="description"
+                placeholder="Description (optional)"
+                :class="input()"
+              />
+            </Field>
+            <div class="flex flex-col gap-1.5">
+              <span class="text-xs color-muted">Save location</span>
+              <SegmentedControl
+                :value="scope"
+                aria-label="Save location"
+                class="inline-flex items-center gap-1 p-1 rounded-lg bg-secondary w-max"
+                @value-change="v => { if (v) scope = v as SavedQueryScope }"
+              >
+                <SegmentedControlItem
+                  v-for="opt in scopeOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                  :class="tab()"
+                >
+                  <span :class="opt.icon" aria-hidden="true" />
+                  <span>{{ opt.label }}</span>
+                </SegmentedControlItem>
+              </SegmentedControl>
+              <span class="text-11px color-faint">
+                {{ scope === 'workspace' ? '.devframe/, committed and shared with the team' : 'node_modules/, this checkout only' }}
+              </span>
+            </div>
+          </div>
+
+          <footer class="px-2 py-2 border-t border-base flex shrink-0 gap-2 justify-end">
+            <DialogClose class="btn-action">
+              Cancel
+            </DialogClose>
+            <Button class="btn-primary" @click="submit">
+              Save
+            </Button>
+          </footer>
+        </DialogContent>
+      </Dialog>
     </div>
 
     <div v-if="entries.length" class="grid grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] gap-1">
       <div
         v-for="entry in entries"
         :key="entry.key"
-        class="group flex items-center gap-2 px1.5 py-1 border border-base rounded hover:bg-active cursor-pointer"
+        class="group flex items-center gap-1 border border-base rounded hover:bg-active transition"
         :title="entry.recipe.description ?? entry.recipe.query"
-        @click="emit('load', entry.recipe)"
       >
-        <span class="shrink-0 color-active" :class="entry.icon" />
-        <div class="flex flex-col min-w-0">
-          <span class="text-sm truncate">{{ entry.recipe.title ?? (entry.recipe.query || '$ (entire object)') }}</span>
-          <span v-if="entry.recipe.title || !entry.recipe.query" class="font-mono text-11px color-faint truncate">{{ entry.recipe.query || '$' }}</span>
-        </div>
-        <div class="flex-1" />
-        <span
-          v-for="badge in filterBadges(entry.recipe)"
-          :key="badge.label"
-          :title="badge.title"
-          class="shrink-0 font-mono text-10px color-muted bg-secondary border border-base rounded px-1.5 py-0.5 leading-none"
-        >{{ badge.label }}</span>
-        <ActionIconButton
-          v-if="entry.saved && !readonly"
-          icon="i-ph:trash-duotone"
-          label="Delete"
-          tooltip="Delete"
-          class="text-sm op0 group-hover:op100 transition-opacity"
-          @click.stop="emit('remove', entry.saved)"
-        />
+        <Button
+          :aria-label="`Load query ${entryLabel(entry)}`"
+          class="flex-1 min-w-0 flex items-center gap-2 px1.5 py-1 text-left cursor-pointer"
+          @click="emit('load', entry.recipe)"
+        >
+          <span class="shrink-0 color-active" :class="entry.icon" aria-hidden="true" />
+          <span class="flex flex-col min-w-0 flex-1">
+            <span class="text-sm truncate">{{ entryLabel(entry) }}</span>
+            <span v-if="entry.recipe.title || !entry.recipe.query" class="font-mono text-11px color-faint truncate">{{ entry.recipe.query || '$' }}</span>
+          </span>
+          <span
+            v-for="badge in filterBadges(entry.recipe)"
+            :key="badge.label"
+            :title="badge.title"
+            class="shrink-0 font-mono text-10px color-muted bg-secondary border border-base rounded px-1.5 py-0.5 leading-none"
+          >{{ badge.label }}</span>
+        </Button>
+
+        <AlertDialog v-if="entry.saved && !readonly">
+          <Tooltip>
+            <TooltipTrigger>
+              <template #render="{ props: triggerProps }">
+                <AlertDialogTrigger
+                  v-bind="triggerProps"
+                  :aria-label="`Delete saved query ${entryLabel(entry)}`"
+                  class="btn-icon w-auto! h-auto! p-[0.5em] text-sm mr-1 op0 group-hover:op100 focus-visible:op100 transition-opacity"
+                >
+                  <span class="i-ph:trash-duotone" aria-hidden="true" />
+                </AlertDialogTrigger>
+              </template>
+            </TooltipTrigger>
+            <TooltipContent :class="tooltip()">
+              Delete
+            </TooltipContent>
+          </Tooltip>
+          <AlertDialogBackdrop :class="modalBackdrop()" />
+          <AlertDialogContent :class="modalCard('fixed inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[min(24rem,calc(100%-2rem))]')">
+            <AlertDialogTitle class="text-base font-medium color-base">
+              Delete saved query?
+            </AlertDialogTitle>
+            <AlertDialogDescription class="text-sm color-muted">
+              Removes "{{ entryLabel(entry) }}" from saved queries.
+            </AlertDialogDescription>
+            <div class="flex justify-end gap-2 pt-1">
+              <AlertDialogClose :class="button({ variant: 'secondary', size: 'sm' })">
+                Cancel
+              </AlertDialogClose>
+              <AlertDialogClose
+                value="confirm"
+                :data-agent-confirm="`Deletes saved query ${entryLabel(entry)}`"
+                :class="button({ variant: 'destructive', size: 'sm' })"
+                @action="emit('remove', entry.saved)"
+              >
+                Remove query
+              </AlertDialogClose>
+            </div>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </div>
     <div v-else class="text-xs color-faint px-1 select-none">
       No queries yet. Compose one and hit "Save query".
     </div>
-
-    <OverlayModal
-      v-model:open="dialogOpen"
-      title="Save query"
-      description="Stores the query text together with the active filter options."
-    >
-      <div class="flex flex-col gap-3">
-        <div class="px-3 py-2 rounded-lg bg-secondary border border-base font-mono text-xs whitespace-pre-wrap break-all max-h-24 overflow-auto">
-          {{ currentQuery.trim() || '$' }}
-        </div>
-        <div class="flex items-center gap-3 flex-wrap text-xs">
-          <span class="color-muted">Filters:</span>
-          <span
-            v-for="state in filterStates"
-            :key="state.label"
-            class="flex items-center gap-1"
-            :class="state.on ? 'color-base' : 'color-faint'"
-          >
-            <span :class="state.on ? 'i-ph:check-circle-duotone color-active' : 'i-ph:circle-duotone'" />
-            {{ state.label }}
-          </span>
-        </div>
-        <FormTextInput v-model="title" placeholder="Title (optional, becomes the storage id)" />
-        <FormTextInput v-model="description" placeholder="Description (optional)" />
-        <div class="flex flex-col gap-1.5">
-          <span class="text-xs color-muted">Save location</span>
-          <ActionToggleGroup v-model="scope" :options="scopeOptions" />
-          <span class="text-11px color-faint">
-            {{ scope === 'workspace' ? '.devframe/, committed and shared with the team' : 'node_modules/, this checkout only' }}
-          </span>
-        </div>
-      </div>
-      <template #footer>
-        <ActionButton @click="dialogOpen = false">
-          Cancel
-        </ActionButton>
-        <ActionButton variant="primary" @click="submit">
-          Save
-        </ActionButton>
-      </template>
-    </OverlayModal>
   </div>
 </template>

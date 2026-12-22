@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/vue/collapsible'
+import { computed } from 'vue'
+
+defineOptions({ name: 'JsonView' })
 
 const props = withDefaults(defineProps<{
   value: unknown
@@ -33,8 +36,6 @@ const entries = computed<[string, unknown][]>(() => {
     return Object.entries(props.value as Record<string, unknown>)
   return []
 })
-
-const open = ref(props.depth < props.expandDepth)
 
 const isEmpty = computed(() => entries.value.length === 0)
 const changed = computed(() => !!props.path && props.highlightPaths?.has(props.path))
@@ -72,52 +73,58 @@ const summary = computed(() =>
     ? `[${entries.value.length}]`
     : `{${entries.value.length}}`,
 )
+const toggleLabel = computed(() =>
+  props.path
+    ? `Toggle ${props.path}`
+    : props.name !== undefined
+      ? `Toggle ${props.name}`
+      : `Toggle ${kind.value} ${summary.value}`,
+)
 </script>
 
 <template>
   <div class="json">
-    <!-- primitive leaf -->
     <div v-if="kind === 'primitive'" class="json-row" :class="{ changed }">
       <span v-if="name !== undefined" class="json-key">{{ name }}</span>
       <span v-if="name !== undefined" class="json-colon">:</span>
       <span :class="primitiveClass(value)">{{ primitiveText(value) }}</span>
     </div>
 
-    <!-- empty container -->
     <div v-else-if="isEmpty" class="json-row" :class="{ changed }">
       <span v-if="name !== undefined" class="json-key">{{ name }}</span>
       <span v-if="name !== undefined" class="json-colon">:</span>
       <span class="json-meta">{{ openBracket }}{{ closeBracket }}</span>
     </div>
 
-    <!-- expandable container -->
-    <div v-else>
-      <div class="json-row json-toggle" :class="{ changed }" @click="open = !open">
-        <span class="json-caret" :class="{ open }">▶</span>
+    <Collapsible v-else :default-open="depth < expandDepth">
+      <CollapsibleTrigger
+        v-slot="{ state }"
+        :aria-label="toggleLabel"
+        class="json-row json-toggle"
+        :class="{ changed }"
+      >
+        <span class="json-caret" :class="{ open: state.open }" aria-hidden="true">▶</span>
         <span v-if="name !== undefined" class="json-key">{{ name }}</span>
         <span v-if="name !== undefined" class="json-colon">:</span>
-        <template v-if="open">
-          <span class="json-meta">{{ openBracket }}</span>
-        </template>
-        <template v-else>
-          <span class="json-meta">{{ summary }}</span>
-        </template>
-      </div>
-      <div v-if="open" class="json-children">
-        <JsonView
-          v-for="[key, child] in entries"
-          :key="key"
-          :name="key"
-          :value="child"
-          :path="childPath(key)"
-          :depth="depth + 1"
-          :expand-depth="expandDepth"
-          :highlight-paths="highlightPaths"
-        />
-      </div>
-      <div v-if="open" class="json-row">
-        <span class="json-meta">{{ closeBracket }}</span>
-      </div>
-    </div>
+        <span class="json-meta">{{ state.open ? openBracket : summary }}</span>
+      </CollapsibleTrigger>
+      <CollapsiblePanel>
+        <div class="json-children">
+          <JsonView
+            v-for="[key, child] in entries"
+            :key="key"
+            :name="key"
+            :value="child"
+            :path="childPath(key)"
+            :depth="depth + 1"
+            :expand-depth="expandDepth"
+            :highlight-paths="highlightPaths"
+          />
+        </div>
+        <div class="json-row">
+          <span class="json-meta">{{ closeBracket }}</span>
+        </div>
+      </CollapsiblePanel>
+    </Collapsible>
   </div>
 </template>

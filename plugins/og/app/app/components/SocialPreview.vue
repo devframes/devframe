@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { OgSnapshot } from '../connect'
-import LayoutTabs from '@antfu/design/components/Layout/LayoutTabs.vue'
+import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/vue/tabs'
 import { computed, shallowRef } from 'vue'
+import { tab, tabsList } from '../../../../../design/design'
 import { toSocialCard } from '../utils/metadata'
 import FacebookPreview from './previews/FacebookPreview.vue'
 import LinkedinPreview from './previews/LinkedinPreview.vue'
@@ -25,19 +26,29 @@ const tabs: { value: Network, label: string }[] = [
 </script>
 
 <template>
-  <section class="h-full min-h-100 flex flex-col border border-base rounded-lg overflow-hidden bg-base">
+  <Tabs v-model="network" class="h-full min-h-100 flex flex-col border border-base rounded-lg overflow-hidden bg-base">
     <header class="flex flex-wrap items-center gap-2 border-b border-base bg-secondary px3 py2">
-      <span class="i-ph-share-network-duotone color-active" />
+      <span class="i-ph-share-network-duotone color-active" aria-hidden="true" />
       <h2 class="m0 text-sm font-semibold">
         Social preview
       </h2>
-      <LayoutTabs v-model="network" :tabs="tabs" variant="segment" class="ml-auto" />
+      <TabsList aria-label="Social network" :class="tabsList('ml-auto')">
+        <TabsTab v-for="item in tabs" :key="item.value" :value="item.value" :class="tab()">
+          {{ item.label }}
+        </TabsTab>
+      </TabsList>
     </header>
-    <div class="preview-grid flex flex-1 items-center justify-center overflow-auto p5">
-      <TwitterPreview v-if="network === 'twitter'" :card="card" />
-      <FacebookPreview v-else-if="network === 'facebook'" :card="card" />
-      <LinkedinPreview v-else-if="network === 'linkedin'" :card="card" />
-      <TelegramPreview v-else :card="card" />
-    </div>
-  </section>
+    <TabsPanel value="twitter" class="preview-grid flex flex-1 items-center justify-center overflow-auto p5">
+      <TwitterPreview :card="card" />
+    </TabsPanel>
+    <TabsPanel value="facebook" class="preview-grid flex flex-1 items-center justify-center overflow-auto p5">
+      <FacebookPreview :card="card" />
+    </TabsPanel>
+    <TabsPanel value="linkedin" class="preview-grid flex flex-1 items-center justify-center overflow-auto p5">
+      <LinkedinPreview :card="card" />
+    </TabsPanel>
+    <TabsPanel value="telegram" class="preview-grid flex flex-1 items-center justify-center overflow-auto p5">
+      <TelegramPreview :card="card" />
+    </TabsPanel>
+  </Tabs>
 </template>
