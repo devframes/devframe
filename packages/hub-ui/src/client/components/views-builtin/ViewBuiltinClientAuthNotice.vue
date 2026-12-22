@@ -4,7 +4,7 @@ import ActionButton from '@antfu/design/components/Action/ActionButton.vue'
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { t, tAround } from '../../i18n'
 import { useBranding } from '../../state/branding'
-import { useRpcConnectionFailed } from '../../utils/useRpcConnectionFailed'
+import { useRpcConnectionFailure } from '../../utils/useRpcConnectionFailure'
 import OtpInput from '../display/OtpInput.vue'
 import BrandMark from '../icons/BrandMark.vue'
 
@@ -23,16 +23,24 @@ const hint = ref('')
 const verifying = ref(false)
 const otp = useTemplateRef<InstanceType<typeof OtpInput>>('otp')
 
+function getErrorMessage(err: Error | null | undefined): string {
+  if (!err)
+    return ''
+  return err.cause instanceof Error
+    ? err.cause.message
+    : err.message
+}
+
 // The transport failed, so no code can be printed and no trust round-trip can
 // happen; show that instead of a code form that can never succeed.
-const transportFailed = useRpcConnectionFailed(props.context)
-const requestFailed = ref(false)
-const connectionFailed = computed(() => transportFailed.value || requestFailed.value)
+const { failed: transportFailed, error: transportError } = useRpcConnectionFailure(props.context)
+const requestError = ref<Error | null>(null)
+const connectionFailed = computed(() => transportFailed.value || !!requestError.value)
 const connectionDetail = computed(() => {
-  const cause = props.context.rpc.connectionError?.cause
-  const message = cause instanceof Error
-    ? cause.message
-    : props.context.rpc.connectionError?.message
+  const err = transportFailed.value
+    ? (transportError.value ?? requestError.value)
+    : requestError.value
+  const message = getErrorMessage(err)
   return message
     ? t('auth.connectionDetail', { message })
     : ''
@@ -42,8 +50,12 @@ const connectionDetail = computed(() => {
 // the server dedupes per code, so re-opening the view doesn't spam the
 // terminal, and an already-authorized page never mounts this view at all.
 onMounted(() => {
-  props.context.rpc.requestAuthCode().catch(() => {
-    requestFailed.value = true
+  if (transportFailed.value)
+    return
+  props.context.rpc.requestAuthCode().catch((err) => {
+    requestError.value = err instanceof Error
+      ? err
+      : new Error(String(err))
   })
 })
 
