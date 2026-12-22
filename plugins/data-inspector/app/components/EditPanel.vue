@@ -1,19 +1,27 @@
 <script setup lang="ts">
-/**
- * The edit side panel: one panel handling every write op for the node the
- * pencil was clicked on: set (with a type picker), rename key, add an
- * entry to a container, and delete. Values travel as discriminated
- * `WriteValue` payloads so `undefined` survives JSON transport.
- */
 import type { NodePath, WriteRequest, WriteValue } from '@devframes/plugin-data-inspector/engine'
-import Button from '@antfu/design/components/Action/ActionButton.vue'
-import ActionIconButton from '@antfu/design/components/Action/ActionIconButton.vue'
+import FeedbackSpinner from '@antfu/design/components/Feedback/FeedbackSpinner.vue'
+import {
+  AlertDialog,
+  AlertDialogBackdrop,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@ui-sdk/vue/alert-dialog'
+import { Button } from '@ui-sdk/vue/button'
+import { Checkbox, CheckboxIndicator } from '@ui-sdk/vue/checkbox'
+import { Input } from '@ui-sdk/vue/input'
+import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/vue/segmented-control'
+import { Textarea } from '@ui-sdk/vue/textarea'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/vue/tooltip'
 import { computed, ref, shallowRef, watch } from 'vue'
+import { button, input, modalBackdrop, modalCard, tab, tooltip } from '../../../../design/design'
 import { formatNodePath, navigateNormalized } from '../composables/display-transform'
 import { injectWorkbench } from '../composables/workbench'
 
 const props = defineProps<{
-  /** Source path of the node being edited (from the pencil affordance). */
   path: NodePath
 }>()
 
@@ -33,12 +41,11 @@ const VALUE_TYPES: ValueType[] = [
   'json',
 ]
 
-/** The normalized node currently on screen at the edited path. */
-const node = computed(() => navigateNormalized(wb.result.value, props.path))
+const checkboxClass = 'outline-none border border-base rounded bg-raised flex h-4 w-4 transition items-center justify-center data-[checked]:border-primary-500 data-[checked]:bg-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/40'
 
+const node = computed(() => navigateNormalized(wb.result.value, props.path))
 const breadcrumb = computed(() => formatNodePath(props.path))
 
-/** Container kind of the node, deciding whether the "add" section shows. */
 const containerKind = computed<'object' | 'array' | 'map' | 'set' | null>(() => {
   const value = node.value
   if (Array.isArray(value))
@@ -60,12 +67,10 @@ const canRename = computed(() => lastSegment.value?.[0] === 'k')
 const canSet = computed(() => props.path.length > 0)
 const canDelete = computed(() => props.path.length > 0)
 
-// ── set section ──────────────────────────────────────────────────────
 const valueType = ref<ValueType>('string')
 const valueText = ref('')
 const boolValue = ref(true)
 
-/** Prefill the inputs from the node currently on screen. */
 function prefill(): void {
   const value = node.value
   if (typeof value === 'string') {
@@ -86,7 +91,6 @@ function prefill(): void {
   }
   else if (value && typeof value === 'object' && typeof (value as Record<string, unknown>).$type === 'string'
     && typeof (value as Record<string, unknown>).value === 'string') {
-    // Date / RegExp / URL / bigint / symbol stubs: edit the string form.
     valueType.value = 'string'
     valueText.value = (value as Record<string, unknown>).value as string
   }
@@ -105,7 +109,6 @@ watch(() => props.path, prefill, { immediate: true })
 const error = shallowRef<string | null>(null)
 const busy = shallowRef(false)
 
-/** Encode the picked type + inputs into the discriminated wire value. */
 function encodeValue(type: ValueType, text: string, bool: boolean): WriteValue {
   switch (type) {
     case 'string':
@@ -163,7 +166,6 @@ function applySet(): void {
   void submit({ op: 'set', path: props.path, value }, () => emit('close'))
 }
 
-// ── rename section ───────────────────────────────────────────────────
 const renameText = ref('')
 watch(lastSegment, (seg) => {
   renameText.value = seg?.[0] === 'k'
@@ -181,7 +183,6 @@ function applyRename(): void {
   }, () => emit('close'))
 }
 
-// ── add section ──────────────────────────────────────────────────────
 const addKeyText = ref('')
 const addValueType = ref<ValueType>('string')
 const addValueText = ref('')
@@ -195,7 +196,6 @@ const addKeyLabel = computed(() => {
   return 'Key'
 })
 
-/** Map keys accept any JSON-expressible value; bare text stays a string. */
 function encodeAddKey(): WriteValue | undefined {
   const text = addKeyText.value
   if (containerKind.value === 'set')
@@ -248,35 +248,37 @@ function applyAdd(): void {
   })
 }
 
-// ── delete section ───────────────────────────────────────────────────
-const confirmingDelete = shallowRef(false)
-
-function applyDelete(): void {
-  if (!confirmingDelete.value) {
-    confirmingDelete.value = true
-    return
-  }
-  confirmingDelete.value = false
-  void submit({ op: 'delete', path: props.path }, () => emit('close'))
+async function applyDelete(): Promise<void> {
+  await submit({ op: 'delete', path: props.path }, () => emit('close'))
 }
 </script>
 
 <template>
   <div class="flex flex-col h-full min-h-0 bg-base border-l border-base w-100">
     <div class="flex items-center gap-2 px3 py2 border-b border-base select-none">
-      <span class="i-ph:pencil-simple-duotone color-active" />
+      <span class="i-ph:pencil-simple-duotone color-active" aria-hidden="true" />
       <div class="font-semibold text-xs op-fade uppercase tracking-wide">
         Edit
       </div>
       <code class="font-mono text-xs color-muted truncate" :title="breadcrumb">{{ breadcrumb }}</code>
       <div class="flex-auto" />
-      <ActionIconButton
-        class="text-sm"
-        icon="i-ph:x"
-        label="Close"
-        tooltip="Close the edit panel"
-        @click="emit('close')"
-      />
+      <Tooltip>
+        <TooltipTrigger>
+          <template #render="{ props: triggerProps }">
+            <Button
+              v-bind="triggerProps"
+              aria-label="Close edit panel"
+              class="btn-icon w-auto! h-auto! p-[0.5em] text-sm"
+              @click="emit('close')"
+            >
+              <span class="i-ph:x" aria-hidden="true" />
+            </Button>
+          </template>
+        </TooltipTrigger>
+        <TooltipContent :class="tooltip()">
+          Close the edit panel
+        </TooltipContent>
+      </Tooltip>
     </div>
 
     <div class="flex-1 min-h-0 overflow-auto px3 py2 flex flex-col gap-4 text-sm">
@@ -287,149 +289,197 @@ function applyDelete(): void {
         {{ error }}
       </div>
 
-      <!-- set -->
       <section v-if="canSet" class="flex flex-col gap-2">
         <div class="font-semibold text-xs op-fade uppercase tracking-wide select-none">
           Set value
         </div>
-        <div class="flex flex-wrap gap-1 p-0.5 bg-secondary rounded-lg self-start" role="tablist">
-          <button
+        <SegmentedControl
+          :value="valueType"
+          aria-label="Set value type"
+          class="flex flex-wrap gap-1 p-0.5 bg-secondary rounded-lg self-start"
+          @value-change="v => { if (v) valueType = v as ValueType }"
+        >
+          <SegmentedControlItem
             v-for="t in VALUE_TYPES"
             :key="t"
-            type="button"
-            class="px-2 py-0.5 rounded-md text-xs cursor-pointer"
-            :class="valueType === t ? 'bg-base color-base shadow-sm' : 'color-muted hover:color-base'"
-            @click="valueType = t"
+            :value="t"
+            :class="tab('px-2 py-0.5 text-xs')"
           >
             {{ t }}
-          </button>
-        </div>
-        <input
+          </SegmentedControlItem>
+        </SegmentedControl>
+        <Input
           v-if="valueType === 'string' || valueType === 'number'"
           v-model="valueText"
+          aria-label="New node value"
           :placeholder="valueType === 'number' ? '42' : 'text'"
-          class="font-mono text-xs px-2 py-1.5 rounded-lg border border-base bg-base color-base w-full"
+          :class="input('font-mono text-xs px-2 py-1.5 rounded-lg')"
           @keydown.enter="applySet"
-        >
-        <textarea
+        />
+        <Textarea
           v-else-if="valueType === 'json'"
-          v-model="valueText"
-          rows="6"
+          v-model:value="valueText"
+          :rows="6"
+          aria-label="New node JSON value"
           placeholder="{ }"
-          class="font-mono text-xs px-2 py-1.5 rounded-lg border border-base bg-base color-base w-full resize-y"
+          :class="input('font-mono text-xs px-2 py-1.5 rounded-lg resize-y')"
         />
         <label v-else-if="valueType === 'boolean'" class="flex items-center gap-2 text-xs cursor-pointer select-none">
-          <input v-model="boolValue" type="checkbox">
+          <Checkbox
+            :checked="boolValue"
+            aria-label="Set boolean value"
+            :class="checkboxClass"
+            @checked-change="v => (boolValue = v === true)"
+          >
+            <CheckboxIndicator class="text-white">
+              <div class="i-ph:check-bold text-micro text-white mt--1px" aria-hidden="true" />
+            </CheckboxIndicator>
+          </Checkbox>
           <code class="font-mono">{{ boolValue }}</code>
         </label>
         <div v-else class="text-xs color-faint font-mono select-none">
           {{ valueType }}
         </div>
         <Button
-          class="text-sm self-start"
-          icon="i-ph:check"
+          aria-label="Apply node value"
           :disabled="busy"
-          :loading="busy"
-          title="Apply the new value"
+          class="btn-action text-sm self-start"
           @click="applySet"
         >
+          <FeedbackSpinner v-if="busy" size="1em" />
+          <span v-else class="i-ph:check" aria-hidden="true" />
           <span>Apply</span>
         </Button>
       </section>
 
-      <!-- rename -->
       <section v-if="canRename" class="flex flex-col gap-2">
         <div class="font-semibold text-xs op-fade uppercase tracking-wide select-none">
           Rename key
         </div>
         <div class="flex gap-2">
-          <input
+          <Input
             v-model="renameText"
-            class="font-mono text-xs px-2 py-1.5 rounded-lg border border-base bg-base color-base flex-1 min-w-0"
+            aria-label="Renamed key name"
+            :class="input('font-mono text-xs px-2 py-1.5 rounded-lg flex-1')"
             @keydown.enter="applyRename"
-          >
+          />
           <Button
-            class="text-sm"
-            icon="i-ph:textbox-duotone"
+            aria-label="Rename key"
             :disabled="busy || !renameText"
+            class="btn-action text-sm"
             title="Rename the key (the renamed key lands last)"
             @click="applyRename"
           >
+            <span class="i-ph:textbox-duotone" aria-hidden="true" />
             <span>Rename</span>
           </Button>
         </div>
       </section>
 
-      <!-- add -->
       <section v-if="containerKind" class="flex flex-col gap-2">
         <div class="font-semibold text-xs op-fade uppercase tracking-wide select-none">
           Add to {{ containerKind }}
         </div>
-        <input
+        <Input
           v-if="containerKind !== 'set'"
           v-model="addKeyText"
+          aria-label="New entry key"
           :placeholder="addKeyLabel"
-          class="font-mono text-xs px-2 py-1.5 rounded-lg border border-base bg-base color-base w-full"
+          :class="input('font-mono text-xs px-2 py-1.5 rounded-lg')"
+        />
+        <SegmentedControl
+          :value="addValueType"
+          aria-label="Add value type"
+          class="flex flex-wrap gap-1 p-0.5 bg-secondary rounded-lg self-start"
+          @value-change="v => { if (v) addValueType = v as ValueType }"
         >
-        <div class="flex flex-wrap gap-1 p-0.5 bg-secondary rounded-lg self-start" role="tablist">
-          <button
+          <SegmentedControlItem
             v-for="t in VALUE_TYPES"
             :key="t"
-            type="button"
-            class="px-2 py-0.5 rounded-md text-xs cursor-pointer"
-            :class="addValueType === t ? 'bg-base color-base shadow-sm' : 'color-muted hover:color-base'"
-            @click="addValueType = t"
+            :value="t"
+            :class="tab('px-2 py-0.5 text-xs')"
           >
             {{ t }}
-          </button>
-        </div>
-        <input
+          </SegmentedControlItem>
+        </SegmentedControl>
+        <Input
           v-if="addValueType === 'string' || addValueType === 'number'"
           v-model="addValueText"
+          aria-label="New entry value"
           placeholder="value"
-          class="font-mono text-xs px-2 py-1.5 rounded-lg border border-base bg-base color-base w-full"
+          :class="input('font-mono text-xs px-2 py-1.5 rounded-lg')"
           @keydown.enter="applyAdd"
-        >
-        <textarea
+        />
+        <Textarea
           v-else-if="addValueType === 'json'"
-          v-model="addValueText"
-          rows="4"
+          v-model:value="addValueText"
+          :rows="4"
+          aria-label="New entry JSON value"
           placeholder="{ }"
-          class="font-mono text-xs px-2 py-1.5 rounded-lg border border-base bg-base color-base w-full resize-y"
+          :class="input('font-mono text-xs px-2 py-1.5 rounded-lg resize-y')"
         />
         <label v-else-if="addValueType === 'boolean'" class="flex items-center gap-2 text-xs cursor-pointer select-none">
-          <input v-model="addBoolValue" type="checkbox">
+          <Checkbox
+            :checked="addBoolValue"
+            aria-label="Add boolean value"
+            :class="checkboxClass"
+            @checked-change="v => (addBoolValue = v === true)"
+          >
+            <CheckboxIndicator class="text-white">
+              <div class="i-ph:check-bold text-micro text-white mt--1px" aria-hidden="true" />
+            </CheckboxIndicator>
+          </Checkbox>
           <code class="font-mono">{{ addBoolValue }}</code>
         </label>
         <div v-else class="text-xs color-faint font-mono select-none">
           {{ addValueType }}
         </div>
         <Button
-          class="text-sm self-start"
-          icon="i-ph:plus"
+          aria-label="Add entry"
           :disabled="busy"
-          title="Add the entry"
+          class="btn-action text-sm self-start"
           @click="applyAdd"
         >
+          <span class="i-ph:plus" aria-hidden="true" />
           <span>Add</span>
         </Button>
       </section>
 
-      <!-- delete -->
       <section v-if="canDelete" class="flex flex-col gap-2">
         <div class="font-semibold text-xs op-fade uppercase tracking-wide select-none">
           Danger
         </div>
-        <Button
-          class="text-sm self-start"
-          icon="i-ph:trash-duotone"
-          :disabled="busy"
-          :title="confirmingDelete ? 'Click again to delete this node' : 'Delete this node from its container'"
-          @click="applyDelete"
-          @blur="confirmingDelete = false"
-        >
-          <span>{{ confirmingDelete ? 'Confirm Delete?' : 'Delete Key' }}</span>
-        </Button>
+        <AlertDialog>
+          <AlertDialogTrigger
+            :disabled="busy"
+            :class="button({ variant: 'destructive', size: 'sm', class: 'self-start' })"
+          >
+            <span class="i-ph:trash-duotone" aria-hidden="true" />
+            <span>Delete Key</span>
+          </AlertDialogTrigger>
+          <AlertDialogBackdrop :class="modalBackdrop()" />
+          <AlertDialogContent :class="modalCard('fixed inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[min(24rem,calc(100%-2rem))]')">
+            <AlertDialogTitle class="text-base font-medium color-base">
+              Delete {{ breadcrumb }}?
+            </AlertDialogTitle>
+            <AlertDialogDescription class="text-sm color-muted">
+              This removes the node from the live server data source.
+            </AlertDialogDescription>
+            <div class="flex justify-end gap-2 pt-1">
+              <AlertDialogClose :class="button({ variant: 'secondary', size: 'sm' })">
+                Cancel
+              </AlertDialogClose>
+              <AlertDialogClose
+                value="confirm"
+                :data-agent-confirm="`Deletes ${breadcrumb} from the live data source`"
+                :class="button({ variant: 'destructive', size: 'sm' })"
+                @action="applyDelete"
+              >
+                Delete permanently
+              </AlertDialogClose>
+            </div>
+          </AlertDialogContent>
+        </AlertDialog>
       </section>
     </div>
   </div>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { Checkbox, CheckboxIndicator } from '@ui-sdk/vue/checkbox'
+import { Listbox, ListboxItem } from '@ui-sdk/vue/listbox'
 import { computed, ref } from 'vue'
 import JsonView from './JsonView.vue'
 
@@ -24,6 +26,13 @@ const filteredKeys = computed(() => {
     return list
   return list.filter(k => !k.startsWith('devframe:') && !k.startsWith('__'))
 })
+
+const CHECKBOX_CLASS = 'outline-none border border-base rounded bg-raised flex h-3.5 w-3.5 cursor-pointer transition items-center justify-center data-[checked]:border-primary-500 data-[checked]:bg-primary-500 focus-visible:ring-2 focus-visible:ring-primary-500/40'
+
+function onSelectKey(value: string | string[] | null): void {
+  if (typeof value === 'string')
+    emit('select', value)
+}
 </script>
 
 <template>
@@ -32,7 +41,16 @@ const filteredKeys = computed(() => {
       <div class="keys-head">
         <span>{{ filteredKeys.length }} keys</span>
         <label class="checkbox">
-          <input v-model="showInternal" type="checkbox"> internal
+          <Checkbox
+            :checked="showInternal"
+            :class="CHECKBOX_CLASS"
+            @checked-change="(next) => (showInternal = next === true)"
+          >
+            <CheckboxIndicator class="text-white">
+              <span class="i-ph-check-bold text-micro text-white mt--1px" aria-hidden="true" />
+            </CheckboxIndicator>
+          </Checkbox>
+          <span>internal</span>
         </label>
       </div>
       <div class="keys-list">
@@ -42,16 +60,22 @@ const filteredKeys = computed(() => {
         <div v-else-if="filteredKeys.length === 0" class="empty">
           No shared state{{ keys.length ? ' (toggle internal)' : '' }}.
         </div>
-        <button
-          v-for="key in filteredKeys"
-          :key="key"
-          class="key-item"
-          :class="{ active: selectedKey === key }"
-          :title="key"
-          @click="emit('select', key)"
+        <Listbox
+          v-else
+          aria-label="Shared state keys"
+          :value="selectedKey"
+          @value-change="onSelectKey"
         >
-          {{ key }}
-        </button>
+          <ListboxItem
+            v-for="key in filteredKeys"
+            :key="key"
+            :value="key"
+            class="key-item"
+            :title="key"
+          >
+            {{ key }}
+          </ListboxItem>
+        </Listbox>
       </div>
     </aside>
 

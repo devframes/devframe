@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import type { AgentManifest, InvokeResult } from '../connect'
-import ActionButton from '@antfu/design/components/Action/ActionButton.vue'
 import FeedbackTip from '@antfu/design/components/Feedback/FeedbackTip.vue'
+import { Button } from '@ui-sdk/vue/button'
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/vue/collapsible'
+import { Textarea } from '@ui-sdk/vue/textarea'
 import { toAgentToolName } from 'devframe/utils/agent-tool-name'
 import { reactive, ref } from 'vue'
+import { button } from '../../../../design/design'
 import JsonView from './JsonView.vue'
 
 defineProps<{
@@ -22,16 +25,17 @@ const expanded = ref<string | null>(null)
 const argsInput = reactive<Record<string, string>>({})
 const invokeErrors = reactive<Record<string, string>>({})
 
-function toggle(id: string): void {
-  expanded.value = expanded.value === id
-    ? null
-    : id
-  if (argsInput[id] === undefined) {
-    argsInput[id] = '{}'
+function onOpenChange(id: string, open: boolean): void {
+  if (open) {
+    expanded.value = id
+    argsInput[id] ??= '{}'
+  }
+  else if (expanded.value === id) {
+    expanded.value = null
   }
 }
 
-function invokeTool(id: string) {
+function invokeTool(id: string): void {
   let parsed: unknown
   try {
     const raw = JSON.parse(argsInput[id] || '{}')
@@ -45,7 +49,8 @@ function invokeTool(id: string) {
   emit('invoke', id, parsed)
 }
 
-function clearInvokeError(id: string): void {
+function updateToolArgs(id: string, value: string): void {
+  argsInput[id] = value
   delete invokeErrors[id]
 }
 
@@ -53,7 +58,7 @@ function invokeErrorId(id: string): string {
   return `agent-invoke-error-${toAgentToolName(id)}`
 }
 
-function readResource(id: string) {
+function readResource(id: string): void {
   emit('read', id)
 }
 </script>
@@ -71,13 +76,19 @@ function readResource(id: string) {
         No agent-exposed tools.
       </div>
       <div v-else class="cards">
-        <div v-for="tool in manifest.tools" :key="tool.id" class="card">
-          <div class="card-head" style="cursor: pointer; user-select: none;" @click="toggle(tool.id)">
-            <div class="chev i-ph-caret-right" :class="{ open: expanded === tool.id }" />
+        <Collapsible
+          v-for="tool in manifest.tools"
+          :key="tool.id"
+          :open="expanded === tool.id"
+          class="card"
+          @open-change="(open) => onOpenChange(tool.id, open)"
+        >
+          <CollapsibleTrigger v-slot="{ state }" class="card-head card-head-trigger">
+            <span class="chev i-ph-caret-right" :class="{ open: state.open }" aria-hidden="true" />
             <span class="card-title">{{ tool.title }}</span>
             <span class="badge flag">{{ tool.kind }}</span>
             <span class="badge" :class="`safety-${tool.safety}`">{{ tool.safety }}</span>
-          </div>
+          </CollapsibleTrigger>
           <div class="id">
             {{ toAgentToolName(tool.id) }}
           </div>
@@ -90,7 +101,7 @@ function readResource(id: string) {
           <div v-if="tool.tags && tool.tags.length" class="tags">
             <span v-for="tag in tool.tags" :key="tag" class="badge flag">{{ tag }}</span>
           </div>
-          <template v-if="expanded === tool.id">
+          <CollapsiblePanel>
             <template v-if="tool.inputSchema">
               <div class="label">
                 Input schema
@@ -113,14 +124,15 @@ function readResource(id: string) {
             <div class="label">
               Invoke (MCP format)
             </div>
-            <textarea
-              v-model="argsInput[tool.id]"
+            <Textarea
+              :value="argsInput[tool.id] ?? ''"
+              :aria-label="`Arguments for ${tool.title}`"
               class="args"
               spellcheck="false"
               placeholder="{}"
-              :aria-invalid="!!invokeErrors[tool.id]"
+              :aria-invalid="invokeErrors[tool.id] ? 'true' : 'false'"
               :aria-describedby="invokeErrors[tool.id] ? invokeErrorId(tool.id) : undefined"
-              @input="clearInvokeError(tool.id)"
+              @value-change="(value) => updateToolArgs(tool.id, value)"
             />
             <FeedbackTip
               v-if="invokeErrors[tool.id]"
@@ -132,17 +144,16 @@ function readResource(id: string) {
             >
               {{ invokeErrors[tool.id] }}
             </FeedbackTip>
-            <div style="margin-top: 8px; display: flex; gap: 8px; align-items: center;">
-              <ActionButton
-                variant="primary"
-                size="sm"
-                icon="i-ph-play-duotone"
-                :loading="pending[tool.id]"
+            <div class="mt-2 flex items-center gap-2">
+              <Button
+                :class="button({ variant: 'primary', size: 'sm' })"
                 :disabled="pending[tool.id] || isStatic"
+                :data-agent-confirm="tool.safety === 'destructive' ? `Invoke destructive tool ${toAgentToolName(tool.id)}` : undefined"
                 @click="invokeTool(tool.id)"
               >
-                {{ pending[tool.id] ? 'Invoking…' : 'Invoke' }}
-              </ActionButton>
+                <span :class="pending[tool.id] ? 'i-ph-circle-notch animate-spin' : 'i-ph-play-duotone'" aria-hidden="true" />
+                <span>{{ pending[tool.id] ? 'Invoking…' : 'Invoke' }}</span>
+              </Button>
               <span v-if="isStatic" class="note">read-only static backend</span>
             </div>
 
@@ -159,8 +170,8 @@ function readResource(id: string) {
               />
               <JsonView v-else :value="(results[tool.id] as InvokeResult).error" :expand-depth="2" />
             </div>
-          </template>
-        </div>
+          </CollapsiblePanel>
+        </Collapsible>
       </div>
 
       <div class="section-title">
@@ -170,12 +181,18 @@ function readResource(id: string) {
         No agent-readable resources.
       </div>
       <div v-else class="cards">
-        <div v-for="res in manifest.resources" :key="res.id" class="card">
-          <div class="card-head" style="cursor: pointer; user-select: none;" @click="toggle(res.id)">
-            <div class="chev i-ph-caret-right" :class="{ open: expanded === res.id }" />
+        <Collapsible
+          v-for="res in manifest.resources"
+          :key="res.id"
+          :open="expanded === res.id"
+          class="card"
+          @open-change="(open) => onOpenChange(res.id, open)"
+        >
+          <CollapsibleTrigger v-slot="{ state }" class="card-head card-head-trigger">
+            <span class="chev i-ph-caret-right" :class="{ open: state.open }" aria-hidden="true" />
             <span class="card-title">{{ res.name }}</span>
             <span v-if="res.mimeType" class="badge flag">{{ res.mimeType }}</span>
-          </div>
+          </CollapsibleTrigger>
           <div class="id">
             {{ res.uri }}
           </div>
@@ -183,18 +200,16 @@ function readResource(id: string) {
             {{ res.description }}
           </p>
 
-          <template v-if="expanded === res.id">
-            <div style="margin-top: 8px; display: flex; gap: 8px; align-items: center;">
-              <ActionButton
-                variant="primary"
-                size="sm"
-                icon="i-ph-book-open-duotone"
-                :loading="pending[res.id]"
+          <CollapsiblePanel>
+            <div class="mt-2 flex items-center gap-2">
+              <Button
+                :class="button({ variant: 'primary', size: 'sm' })"
                 :disabled="pending[res.id] || isStatic"
                 @click="readResource(res.id)"
               >
-                {{ pending[res.id] ? 'Reading…' : 'Read Resource' }}
-              </ActionButton>
+                <span :class="pending[res.id] ? 'i-ph-circle-notch animate-spin' : 'i-ph-book-open-duotone'" aria-hidden="true" />
+                <span>{{ pending[res.id] ? 'Reading…' : 'Read Resource' }}</span>
+              </Button>
               <span v-if="isStatic" class="note">read-only static backend</span>
             </div>
 
@@ -211,8 +226,8 @@ function readResource(id: string) {
               />
               <JsonView v-else :value="(results[res.id] as InvokeResult).error" :expand-depth="2" />
             </div>
-          </template>
-        </div>
+          </CollapsiblePanel>
+        </Collapsible>
       </div>
     </template>
   </div>

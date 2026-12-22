@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DevframeMessageEntryFrom } from '@devframes/hub/types'
 import type { MessageFilters } from '../composables/useMessageFilters'
-import LayoutSeparator from '@antfu/design/components/Layout/LayoutSeparator.vue'
+import { Separator } from '@ui-sdk/vue/separator'
 import FilterToggles from './FilterToggles.vue'
 import { fromEntries, levels } from './message-styles'
 
@@ -22,7 +22,7 @@ const { filters } = props
       @toggle="filters.toggleLevel"
     />
 
-    <LayoutSeparator orientation="vertical" class="!h-4" />
+    <Separator orientation="vertical" decorative class="h-4 w-px bg-active mx-1" />
 
     <FilterToggles
       label="From"
@@ -33,7 +33,7 @@ const { filters } = props
     />
 
     <template v-if="filters.allCategories.length > 0">
-      <LayoutSeparator orientation="vertical" class="!h-4" />
+      <Separator orientation="vertical" decorative class="h-4 w-px bg-active mx-1" />
       <FilterToggles
         label="Category"
         :items="filters.allCategories"
@@ -44,7 +44,7 @@ const { filters } = props
     </template>
 
     <template v-if="filters.allLabels.length > 0">
-      <LayoutSeparator orientation="vertical" class="!h-4" />
+      <Separator orientation="vertical" decorative class="h-4 w-px bg-active mx-1" />
       <FilterToggles
         label="Labels"
         :items="filters.allLabels"

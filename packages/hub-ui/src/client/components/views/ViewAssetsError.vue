@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { RemoteAssetsErrorMessage } from 'devframe/types'
-import ActionButton from '@antfu/design/components/Action/ActionButton.vue'
-import ActionIconButton from '@antfu/design/components/Action/ActionIconButton.vue'
+import { Button } from '@ui-sdk/vue/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/vue/tooltip'
 import { computed, ref } from 'vue'
 import { t, tAround } from '../../i18n'
 
@@ -41,7 +41,7 @@ async function copyInstallCommand() {
 <template>
   <div class="devframes-view-assets-error absolute inset-0 flex items-center justify-center overflow-auto bg-base p6">
     <div class="w-full max-w-100 flex flex-col items-center gap-2 text-center">
-      <div class="i-ph:cloud-warning-duotone text-3xl color-faint" />
+      <div class="i-ph:cloud-warning-duotone text-3xl color-faint" aria-hidden="true" />
       <div class="text-sm color-muted">
         {{ t('assets.failed') }}
       </div>
@@ -51,21 +51,30 @@ async function copyInstallCommand() {
 
       <div class="mt-2 w-full flex items-center gap-1 border border-base rounded bg-secondary py1 pl2.5 pr1">
         <code class="flex-1 truncate text-left text-xs font-mono color-base">{{ installCommand }}</code>
-        <ActionIconButton
-          class="text-sm"
-          :icon="copied ? 'i-ph:check' : 'i-ph:copy'"
-          :label="copied ? t('assets.copied') : t('assets.copy')"
-          @click="copyInstallCommand()"
-        />
+        <Tooltip>
+          <TooltipTrigger
+            class="btn-icon-square w-7! h-7! text-sm cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+            :aria-label="copied ? t('assets.copied') : t('assets.copy')"
+            @click="copyInstallCommand()"
+          >
+            <span :class="copied ? 'i-ph:check' : 'i-ph:copy'" aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent class="z-floating-tooltip rounded-md border border-base bg-tooltip px-2 py-1 text-xs color-base shadow-md pointer-events-none transition-opacity duration-100 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0">
+            {{ copied ? t('assets.copied') : t('assets.copy') }}
+          </TooltipContent>
+        </Tooltip>
       </div>
 
       <div class="w-full max-h-24 overflow-auto text-left text-xs font-mono color-faint break-words">
         {{ error.reason }}
       </div>
 
-      <ActionButton class="mt-2" @click="emit('retry')">
+      <Button
+        class="btn-action mt-2 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+        @click="emit('retry')"
+      >
         {{ t('common.retry') }}
-      </ActionButton>
+      </Button>
     </div>
   </div>
 </template>

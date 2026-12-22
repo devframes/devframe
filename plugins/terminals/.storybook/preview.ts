@@ -1,4 +1,5 @@
 import type { Decorator, Preview } from '@storybook/svelte-vite'
+import '@ui-sdk/core/layer.css'
 import 'virtual:uno.css'
 import '@antfu/design/styles.css'
 import '../app/client/styles.css'
