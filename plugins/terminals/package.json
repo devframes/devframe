@@ -1,7 +1,7 @@
 {
   "name": "@devframes/plugin-terminals",
   "type": "module",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Devframe plugin providing terminal panels for streamed output and interactive PTY shells.",
   "author": "Anthony Fu <anthonyfu117@hotmail.com>",
   "license": "MIT",
@@ -77,6 +77,8 @@
     "@storybook/svelte-vite": "catalog:storybook",
     "@sveltejs/vite-plugin-svelte": "catalog:frontend",
     "@types/node": "catalog:types",
+    "@ui-sdk/core": "catalog:frontend",
+    "@ui-sdk/svelte": "catalog:frontend",
     "@xterm/addon-fit": "catalog:frontend",
     "@xterm/xterm": "catalog:frontend",
     "colorjs.io": "catalog:frontend",

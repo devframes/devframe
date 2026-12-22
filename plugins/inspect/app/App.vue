@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import ActionIconButton from '@antfu/design/components/Action/ActionIconButton.vue'
-import LayoutTabs from '@antfu/design/components/Layout/LayoutTabs.vue'
-import LayoutToolbar from '@antfu/design/components/Layout/LayoutToolbar.vue'
+import { Button } from '@ui-sdk/vue/button'
+import { Tabs, TabsList, TabsPanel, TabsTab, TabsTabIcon } from '@ui-sdk/vue/tabs'
+import { Toolbar, ToolbarButton } from '@ui-sdk/vue/toolbar'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/vue/tooltip'
 import { computed, onMounted, ref } from 'vue'
 import {
   button,
@@ -12,6 +13,12 @@ import {
   connectionPanel,
   connectionState,
   connectionTitle,
+  iconButton,
+  nav,
+  navBrand,
+  tab as tabClass,
+  tabsList,
+  tooltip,
 } from '../../../design/design'
 import AgentSmart from './components/AgentSmart.vue'
 import ClientSmart from './components/ClientSmart.vue'
@@ -28,12 +35,7 @@ type Tab = 'functions' | 'client' | 'state' | 'agent' | 'commands' | 'history' |
 const tab = ref<Tab>('functions')
 const { refresh, loading } = useRefresh()
 
-// The shared connection indicator (dot + label) surfaces only while the
-// connection is not live; when connected it renders nothing.
 const conn = computed(() => connectionIndicator(connection.status))
-
-// The shared full-panel connection state takes over the body until the client
-// is connected.
 const connState = computed(() => connectionState(connection.status))
 
 const allTabs: { value: Tab, label: string, icon: string }[] = [
@@ -46,51 +48,71 @@ const allTabs: { value: Tab, label: string, icon: string }[] = [
   { value: 'instances', label: 'Instances', icon: 'i-ph-broadcast-duotone' },
 ]
 
-// The Instances tab lists running devframe dev servers via a live node-side
-// RPC, meaningless in a static `build`/`spa` dump (no backend to query), so
-// it only appears when connected to a live backend.
 const tabs = computed(() => isStatic()
   ? allTabs.filter(t => t.value !== 'instances')
   : allTabs)
 
 onMounted(connect)
 
-// The client doesn't auto-reconnect; a reload re-runs the whole handshake.
 function reload(): void {
   location.reload()
 }
 </script>
 
 <template>
-  <div class="app">
-    <LayoutToolbar :glass="false" class="h-nav">
-      <div class="flex items-center gap-1.5 shrink-0 font-semibold text-sm select-none">
-        <span class="i-ph-magnifying-glass-duotone text-base color-active" />
+  <Tabs
+    :value="tab"
+    class="app"
+    @value-change="(value) => value && (tab = value as Tab)"
+  >
+    <header :class="nav('gap-3')">
+      <div :class="navBrand()">
+        <span class="i-ph-magnifying-glass-duotone text-base color-active" aria-hidden="true" />
         <span>Devframe Inspector</span>
       </div>
 
-      <LayoutTabs v-model="tab" :tabs="tabs" variant="segment" class="min-w-0 overflow-x-auto" />
+      <TabsList aria-label="Inspector views" :class="tabsList('min-w-0 overflow-x-auto')">
+        <TabsTab
+          v-for="item in tabs"
+          :key="item.value"
+          :value="item.value"
+          :class="tabClass()"
+        >
+          <TabsTabIcon>
+            <span :class="item.icon" aria-hidden="true" />
+          </TabsTabIcon>
+          <span>{{ item.label }}</span>
+        </TabsTab>
+      </TabsList>
 
-      <template #search>
-        <div />
-      </template>
+      <div class="flex-1 min-w-0" />
 
-      <template #end>
+      <Toolbar aria-label="Inspector actions" class="flex items-center gap-2 shrink-0">
         <span v-if="conn" :class="conn.class">
           <span :class="conn.dot" />
           {{ conn.label }}
         </span>
 
-        <ActionIconButton
-          class="text-sm"
-          :icon="loading ? 'i-ph-arrows-clockwise animate-spin' : 'i-ph-arrows-clockwise'"
-          :tooltip="loading ? 'Refreshing…' : 'Refresh'"
-          label="Refresh"
-          :disabled="loading || !connection.connected"
-          @click="refresh"
-        />
-      </template>
-    </LayoutToolbar>
+        <Tooltip>
+          <TooltipTrigger>
+            <template #render="{ props: triggerProps }">
+              <ToolbarButton
+                v-bind="triggerProps"
+                aria-label="Refresh"
+                :class="iconButton({ size: 'sm' })"
+                :disabled="loading || !connection.connected"
+                @click="refresh"
+              >
+                <span :class="loading ? 'i-ph-arrows-clockwise animate-spin' : 'i-ph-arrows-clockwise'" aria-hidden="true" />
+              </ToolbarButton>
+            </template>
+          </TooltipTrigger>
+          <TooltipContent :class="tooltip()">
+            {{ loading ? 'Refreshing…' : 'Refresh' }}
+          </TooltipContent>
+        </Tooltip>
+      </Toolbar>
+    </header>
 
     <main class="app-body">
       <div v-if="connState" :class="connectionPanel('h-full')">
@@ -106,20 +128,34 @@ function reload(): void {
             {{ connection.error }}
           </p>
         </div>
-        <button v-if="connState.reloadable" type="button" :class="button({ variant: 'primary', size: 'sm' })" @click="reload">
-          <span class="i-ph-arrow-clockwise" />
-          Reload
-        </button>
+        <Button v-if="connState.reloadable" :class="button({ variant: 'primary', size: 'sm' })" @click="reload">
+          <span class="i-ph-arrow-clockwise" aria-hidden="true" />
+          <span>Reload</span>
+        </Button>
       </div>
       <template v-else>
-        <FunctionsSmart v-if="tab === 'functions'" />
-        <ClientSmart v-else-if="tab === 'client'" />
-        <StateSmart v-else-if="tab === 'state'" />
-        <AgentSmart v-else-if="tab === 'agent'" />
-        <CommandsSmart v-else-if="tab === 'commands'" />
-        <HistorySmart v-else-if="tab === 'history'" />
-        <InstancesSmart v-else-if="tab === 'instances'" />
+        <TabsPanel value="functions" class="h-full">
+          <FunctionsSmart />
+        </TabsPanel>
+        <TabsPanel value="client" class="h-full">
+          <ClientSmart />
+        </TabsPanel>
+        <TabsPanel value="state" class="h-full">
+          <StateSmart />
+        </TabsPanel>
+        <TabsPanel value="agent" class="h-full">
+          <AgentSmart />
+        </TabsPanel>
+        <TabsPanel value="commands" class="h-full">
+          <CommandsSmart />
+        </TabsPanel>
+        <TabsPanel value="history" class="h-full">
+          <HistorySmart />
+        </TabsPanel>
+        <TabsPanel v-if="!isStatic()" value="instances" class="h-full">
+          <InstancesSmart />
+        </TabsPanel>
       </template>
     </main>
-  </div>
+  </Tabs>
 </template>

@@ -1,7 +1,7 @@
 {
   "name": "@devframes/plugin-messages",
   "type": "module",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Devframe plugin for browsing, filtering, and dismissing the hub message feed.",
   "author": "Anthony Fu <anthonyfu117@hotmail.com>",
   "license": "MIT",
@@ -78,6 +78,8 @@
     "@storybook/addon-docs": "catalog:storybook",
     "@storybook/vue3-vite": "catalog:storybook",
     "@types/node": "catalog:types",
+    "@ui-sdk/core": "catalog:frontend",
+    "@ui-sdk/vue": "catalog:frontend",
     "@vitejs/plugin-vue": "catalog:build",
     "@vueuse/core": "catalog:frontend",
     "colorjs.io": "catalog:frontend",
@@ -90,7 +92,6 @@
     "vite-plugin-css-injected-by-js": "catalog:frontend",
     "vitest": "catalog:testing",
     "vue": "catalog:frontend",
-    "vue-afloat": "catalog:frontend",
     "ws": "catalog:deps"
   }
 }

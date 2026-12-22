@@ -1,7 +1,7 @@
 {
   "name": "@devframes/hub-ui",
   "type": "module",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Reference UI for the devframe hub, providing the floating dock and standalone viewer.",
   "author": "Anthony Fu <anthonyfu117@hotmail.com>",
   "license": "MIT",
@@ -59,19 +59,19 @@
     "@storybook/addon-docs": "catalog:storybook",
     "@storybook/vue3-vite": "catalog:storybook",
     "@types/node": "catalog:types",
+    "@ui-sdk/core": "catalog:frontend",
+    "@ui-sdk/vue": "catalog:frontend",
     "@unocss/reset": "catalog:frontend",
     "@vitejs/plugin-vue": "catalog:build",
     "@vueuse/core": "catalog:frontend",
     "devframe": "workspace:*",
     "dompurify": "catalog:frontend",
-    "fuse.js": "catalog:frontend",
     "iframe-pane": "catalog:frontend",
     "storybook": "catalog:storybook",
     "tsdown": "catalog:build",
     "tsx": "catalog:build",
     "unocss": "catalog:frontend",
     "vite": "catalog:build",
-    "vue": "catalog:frontend",
-    "vue-afloat": "catalog:frontend"
+    "vue": "catalog:frontend"
   }
 }
