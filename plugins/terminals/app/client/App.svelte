@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { TerminalPreset, TerminalSessionInfo } from '@devframes/plugin-terminals/types'
   import type { DevframeConnectionStatus, DevframeRpcClient } from 'devframe/client'
+  import type { TerminalAppearance } from './appearance'
   import type { DotState } from './design'
   import { DOCKS_ACTIVE_STATE_KEY, PLUGIN_ID, PRESETS_STATE_KEY, SESSIONS_STATE_KEY } from '@devframes/plugin-terminals/constants'
   import {
@@ -38,6 +39,8 @@
     toolbar,
     tooltip,
   } from './design'
+  import { readAppearance, saveAppearance } from './appearance'
+  import AppearanceDialog from './AppearanceDialog.svelte'
   import TerminalView from './TerminalView.svelte'
 
   interface Props {
@@ -65,6 +68,12 @@
   let renamingId = $state<string | null>(null)
   let renameDraft = $state('')
   let presetsOpen = $state(false)
+  let appearance = $state.raw(readAppearance())
+
+  function applyAppearance(next: TerminalAppearance): void {
+    appearance = next
+    saveAppearance(next)
+  }
 
   interface ConfirmDialog {
     title: string
@@ -479,6 +488,7 @@
           </MenuContent>
         </Menu>
       {/if}
+      <AppearanceDialog {appearance} onApply={applyAppearance} />
     </nav>
 
     {#if activeSession}
@@ -585,7 +595,7 @@
       {/if}
       {#each sessions as s (s.id)}
         <TabsPanel value={s.id} keepMounted class="absolute inset-0">
-          <TerminalView {rpc} info={s} active={activeId === s.id} {isDark} />
+          <TerminalView {rpc} info={s} active={activeId === s.id} {isDark} {appearance} />
         </TabsPanel>
       {/each}
     </div>

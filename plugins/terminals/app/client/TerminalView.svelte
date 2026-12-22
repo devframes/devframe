@@ -4,7 +4,9 @@
   import { FitAddon } from '@xterm/addon-fit'
   import type { DevframeRpcClient } from 'devframe/client'
   import type { TerminalSessionInfo } from '@devframes/plugin-terminals/types'
+  import type { TerminalAppearance } from './appearance'
   import { TERMINAL_STREAM_CHANNEL } from '@devframes/plugin-terminals/constants'
+  import { resolveFontFamily } from './appearance'
   import '@xterm/xterm/css/xterm.css'
 
   interface Props {
@@ -12,9 +14,10 @@
     info: TerminalSessionInfo
     active: boolean
     isDark: boolean
+    appearance: TerminalAppearance
   }
 
-  const { rpc, info, active, isDark }: Props = $props()
+  const { rpc, info, active, isDark, appearance }: Props = $props()
 
   const DARK_THEME: ITheme = {
     background: '#111111',
@@ -49,15 +52,35 @@
   }
 
   let container: HTMLDivElement
-  let term: Terminal
+  let term = $state.raw<Terminal>()
   let fitAddon: FitAddon
-  let reader: any
+  let fitFrame: number | undefined
+  const fontOptions = $derived({
+    fontFamily: resolveFontFamily(appearance.fontFamily),
+    fontSize: appearance.fontSize,
+  })
+
+  function scheduleFit(options: typeof fontOptions): void {
+    if (fitFrame !== undefined)
+      cancelAnimationFrame(fitFrame)
+
+    fitFrame = requestAnimationFrame(() => {
+      fitFrame = undefined
+      // xterm needs a visible container to measure the new character size.
+      if (!term || !active || !container.clientWidth || !container.clientHeight)
+        return
+
+      if (term.options.fontFamily !== options.fontFamily || term.options.fontSize !== options.fontSize)
+        term.options = options
+
+      try { fitAddon.fit() } catch {}
+    })
+  }
 
   onMount(() => {
-    term = new Terminal({
+    const terminal = new Terminal({
       cursorBlink: true,
-      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-      fontSize: 13,
+      ...fontOptions,
       scrollback: 10000,
       theme: isDark ? DARK_THEME : LIGHT_THEME,
       disableStdin: info.mode !== 'interactive',
@@ -73,8 +96,9 @@
     })
 
     fitAddon = new FitAddon()
-    term.loadAddon(fitAddon)
-    term.open(container)
+    terminal.loadAddon(fitAddon)
+    terminal.open(container)
+    term = terminal
 
     // Aggregated hub sessions carry a `channel`; this plugin doesn't own their
     // process, so input/resize route to the hub's terminal RPC (positional
@@ -82,7 +106,7 @@
     const isForeign = !!info.channel
 
     if (info.mode === 'interactive') {
-      term.onData((data) => {
+      terminal.onData((data) => {
         if (isForeign)
           rpc.call('hub:terminals:write', info.id, data).catch(() => {})
         else
@@ -93,41 +117,35 @@
     // Own sessions always resize; foreign sessions only when interactive
     // (a read-only aggregated session has no controllable TTY).
     if (!isForeign) {
-      term.onResize(({ cols, rows }) => {
+      terminal.onResize(({ cols, rows }) => {
         rpc.call('devframes:plugin:terminals:resize', { id: info.id, cols, rows }).catch(() => {})
       })
     }
     else if (info.mode === 'interactive') {
-      term.onResize(({ cols, rows }) => {
+      terminal.onResize(({ cols, rows }) => {
         rpc.call('hub:terminals:resize', info.id, cols, rows).catch(() => {})
       })
     }
 
-    reader = rpc.streaming.subscribe(info.channel || TERMINAL_STREAM_CHANNEL, info.id)
+    const reader = rpc.streaming.subscribe(info.channel || TERMINAL_STREAM_CHANNEL, info.id)
     ;(async () => {
       try {
         for await (const chunk of reader) {
-          term.write(chunk as string)
+          terminal.write(chunk as string)
         }
       }
       catch {}
     })()
 
-    requestAnimationFrame(() => {
-      try { fitAddon.fit() } catch {}
-    })
-
-    const ro = new ResizeObserver(() => {
-      if (active) {
-        try { fitAddon.fit() } catch {}
-      }
-    })
+    const ro = new ResizeObserver(() => scheduleFit(fontOptions))
     ro.observe(container)
 
     return () => {
-      reader?.cancel()
+      if (fitFrame !== undefined)
+        cancelAnimationFrame(fitFrame)
+      reader.cancel()
       ro.disconnect()
-      term.dispose()
+      terminal.dispose()
     }
   })
 
@@ -138,13 +156,15 @@
   })
 
   $effect(() => {
-    if (active && term && fitAddon) {
-      requestAnimationFrame(() => {
-        try {
-          fitAddon.fit()
-          term.focus()
-        } catch {}
-      })
+    if (active && term)
+      scheduleFit(fontOptions)
+  })
+
+  $effect(() => {
+    const terminal = term
+    if (active && terminal) {
+      const frame = requestAnimationFrame(() => terminal.focus())
+      return () => cancelAnimationFrame(frame)
     }
   })
 </script>
