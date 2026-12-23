@@ -1,4 +1,3 @@
-import type { Buffer } from 'node:buffer'
 import type { IPty } from 'zigpty'
 import type { TerminalBackend } from './types'
 import { spawn as spawnChild } from 'node:child_process'
@@ -191,13 +190,13 @@ function spawnPipe(options: SpawnBackendOptions): TerminalProcess {
     windowsHide: true,
   })
 
-  child.stdout?.on('data', (chunk: Buffer) => emitData(chunk.toString('utf8')))
-  child.stderr?.on('data', (chunk: Buffer) => emitData(chunk.toString('utf8')))
+  child.stdout?.setEncoding('utf8').on('data', emitData)
+  child.stderr?.setEncoding('utf8').on('data', emitData)
   child.on('error', (error) => {
     emitData(`\r\n[failed to start: ${error.message}]\r\n`)
     emitExit(1)
   })
-  child.on('exit', code => emitExit(code ?? 0))
+  child.on('close', code => emitExit(code ?? 0))
 
   return {
     backend: 'pipe',
