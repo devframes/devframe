@@ -470,6 +470,17 @@ export async function getDevframeRpcClient(
     } satisfies DevframeRpcClientOptions['rpcOptions'],
   }
 
+  let bootstrap: PromiseWithResolvers<void> | undefined = Promise.withResolvers<void>()
+  const stopWatching = events.on(DEVFRAME_EVENTS.client.connectionStatus, (status) => {
+    if (status === 'error' || status === 'disconnected')
+      settleBootstrapAuth()
+  })
+  function settleBootstrapAuth(): void {
+    stopWatching()
+    bootstrap?.resolve()
+    bootstrap = undefined
+  }
+
   const transport = resolveClientTransport(options.transport ?? 'auto', connectionMeta)
   mode = transport === 'static'
     ? await createStaticRpcClientMode({
@@ -495,15 +506,12 @@ export async function getDevframeRpcClient(
   // Gate outbound calls behind the auth bootstrap below. Without it, a
   // caller's first RPC calls, fired the moment `connectDevframe()` resolves,
   // race the in-flight handshake over the open socket and get rejected with
-  // DF0036. The closures read `bootstrapAuthPromise` at call time, so the gate
-  // works though declared before it's assigned.
-  let bootstrapAuthPromise: Promise<void> | undefined
-  let bootstrapAuthSettled = false
+  // DF0036.
   function gateOnBootstrapAuth<F extends (...args: any[]) => any>(fn: F): F {
     return ((...args: any[]) => {
-      if (bootstrapAuthSettled || !bootstrapAuthPromise)
+      if (!bootstrap)
         return fn(...args)
-      return bootstrapAuthPromise.then(() => fn(...args))
+      return bootstrap.promise.then(() => fn(...args))
     }) as F
   }
 
@@ -620,6 +628,8 @@ export async function getDevframeRpcClient(
     // Request the terminal code banner before prompting.
     await rpc.requestAuthCode().catch(() => {})
     while (!rpc.isTrusted) {
+      if (!bootstrap)
+        return
       // eslint-disable-next-line no-alert -- native prompt() is intentional: zero UI keeps devframe headless.
       const code = globalThis.prompt('devframe: enter the authentication code shown in your terminal')
       // Cancel → stop; leave status `unauthorized`.
@@ -639,24 +649,20 @@ export async function getDevframeRpcClient(
   // the prompt with `simpleAuth: false`.
   async function bootstrapAuth(): Promise<void> {
     const trusted = await mode.requestTrust()
+    if (!bootstrap)
+      return
     const otpParam = options.otpParam ?? DEVFRAME_OTP_URL_PARAM
     // Always consume the URL OTP (so it's stripped) even once trusted; it only
     // exchanges when a code is present and we're not yet trusted.
     const viaOtp = otpParam
       ? await authenticateWithUrlOtp(rpc, { param: otpParam })
       : false
-    if (trusted || viaOtp || rpc.isTrusted)
+    if (!bootstrap || trusted || viaOtp || rpc.isTrusted)
       return
     await runSimpleAuthPrompt()
   }
-  // Always resolves (never rejects) regardless of `bootstrapAuth`'s outcome;
-  // the gate only cares that the first attempt is *over*, not whether it
-  // succeeded; a rejection here must never leak into unrelated calls waiting
-  // on `bootstrapAuthPromise`.
-  bootstrapAuthPromise = bootstrapAuth().then(
-    () => { bootstrapAuthSettled = true },
-    () => { bootstrapAuthSettled = true },
-  )
+  if (bootstrap)
+    void bootstrapAuth().then(settleBootstrapAuth, settleBootstrapAuth)
 
   // Only when the node advertises an MCP endpoint (`connectionMeta.mcp`) is the
   // browser-agent bridge useful, so load it from its own chunk on demand and
