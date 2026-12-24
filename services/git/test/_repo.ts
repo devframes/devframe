@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import process from 'node:process'
 
 export interface TempRepo {
@@ -118,6 +118,45 @@ export function createPathRepo(): TempRepo {
     dir,
     cleanup: () => rmSync(dir, { recursive: true, force: true }),
   }
+}
+
+/** Give each file its own commit and a distinguishable working-tree edit. */
+export function createEditedRepo(files: [string, string][], relativeDiff = false): TempRepo {
+  const repo = createTempDir()
+  git(repo.dir, ['init', '-b', 'main'])
+  git(repo.dir, [
+    'config',
+    'diff.relative',
+    String(relativeDiff),
+  ])
+  for (const [file, label] of files) {
+    mkdirSync(dirname(join(repo.dir, file)), { recursive: true })
+    write(repo.dir, file, `${label} committed\n`)
+    git(repo.dir, [
+      '--literal-pathspecs',
+      'add',
+      '--',
+      file,
+    ])
+    git(repo.dir, ['commit', '-m', `add ${label}`])
+    write(repo.dir, file, `${label} edited\n`)
+  }
+  return repo
+}
+
+/** Both Git directories inspect the outer worktree but have distinct history and indexes. */
+export function createSharedWorktreeRepo(): TempRepo {
+  const repo = createEditedRepo([
+    ['README.md', 'outer'],
+  ])
+  const nested = join(repo.dir, 'packages/app')
+  mkdirSync(nested, { recursive: true })
+  git(nested, ['init', '-b', 'inner'])
+  git(nested, ['config', 'core.worktree', repo.dir])
+  git(nested, ['add', '--', '../../README.md'])
+  git(nested, ['commit', '-m', 'inner README'])
+  write(repo.dir, 'README.md', 'inner change\n')
+  return repo
 }
 
 /** Create an empty (non-git) temp directory. */
