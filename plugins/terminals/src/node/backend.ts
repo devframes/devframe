@@ -15,6 +15,9 @@ export interface TerminalProcess {
   resize: (cols: number, rows: number) => void
   kill: (signal?: string) => void
   onData: (cb: (data: string) => void) => void
+  /** A piped command can exit while another process still holds its output pipes. */
+  onProcessExit?: (cb: (exitCode: number) => void) => void
+  /** Report the result after the backend finishes delivering output. */
   onExit: (cb: (exitCode: number) => void) => void
   /**
    * Current foreground process name of the controlling TTY, when the
@@ -217,6 +220,7 @@ function spawnPipe(options: SpawnBackendOptions): TerminalProcess {
       }
     },
     onData: cb => dataCbs.push(cb),
+    onProcessExit: cb => child.once('exit', code => cb(code ?? 0)),
     onExit: cb => exitCbs.push(cb),
   }
 }
