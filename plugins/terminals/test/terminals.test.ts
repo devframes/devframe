@@ -1,13 +1,26 @@
 import type { TerminalSessionInfo, TerminalsSharedState } from '../src/node/types'
 import type { TerminalsServer, TestClient } from './_utils'
+import { Buffer } from 'node:buffer'
+import { ChildProcess, spawn } from 'node:child_process'
+import { once } from 'node:events'
 import process from 'node:process'
+import { PassThrough } from 'node:stream'
+import { stripVTControlCharacters } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
+import { spawnBackend } from '../src/node/backend'
 import { SESSIONS_STATE_KEY, TERMINAL_STREAM_CHANNEL } from '../src/node/constants'
 import { isPtyAvailable } from '../src/node/setup'
 import { bootClient, call, collectUntil, createFakeHubTerminals, startTerminalsServer } from './_utils'
 
 vi.stubGlobal('WebSocket', WebSocket)
+vi.mock('node:child_process', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:child_process')>()
+  return {
+    ...actual,
+    spawn: vi.fn(actual.spawn),
+  }
+})
 
 const NODE = process.execPath
 const ptyAvailable = await isPtyAvailable()
@@ -31,6 +44,72 @@ async function sessions(server: TerminalsServer): Promise<TerminalSessionInfo[]>
   const state = await server.ctx.rpc.sharedState.get(SESSIONS_STATE_KEY)
   return (state.value() as TerminalsSharedState).sessions
 }
+
+function mockPipe(pid: number) {
+  const child = Object.assign(new ChildProcess(), {
+    pid,
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+    kill: () => true,
+  })
+  vi.mocked(spawn).mockReturnValueOnce(child)
+  return child
+}
+
+describe('readonly pipes', () => {
+  const options = {
+    command: NODE,
+    cwd: process.cwd(),
+    env: {},
+    cols: 80,
+    rows: 24,
+    input: false,
+  }
+
+  it.each([
+    ['short Chinese', '深', 1],
+    ['long ASCII', 'a', 380000],
+    ['long Chinese', 'Build src/组件/导出.ts 完成 ok! ', 10000],
+  ] as const)('preserves %s output', async (_, text, count) => {
+    const args = ['-e', `process.stdout.write(${JSON.stringify(text)}.repeat(${count}))`]
+    const proc = await spawnBackend({ ...options, args }, false)
+    const chunks: string[] = []
+    proc.onData(data => chunks.push(data))
+    expect(await new Promise<number>(resolve => proc.onExit(resolve))).toBe(0)
+    expect(chunks.join('')).toBe(text.repeat(count))
+  })
+
+  it('decodes interleaved pipes independently and flushes both before exit', async () => {
+    const child = mockPipe(101)
+    const { stdout, stderr } = child
+    const proc = await spawnBackend({ ...options, args: [] }, false)
+    let output = ''
+    const onExit = vi.fn()
+    proc.onData((data) => {
+      output += data
+    })
+    proc.onExit(onExit)
+
+    const chinese = Buffer.from('深')
+    const emoji = Buffer.from('😀')
+    stdout.write(chinese.subarray(0, 1))
+    stderr.write(emoji.subarray(0, 2))
+    stdout.write(chinese.subarray(1))
+    stderr.write(emoji.subarray(2))
+    stdout.write('ok\r')
+    stdout.write('\nnext\n')
+    child.emit('exit', 7)
+    stdout.end(chinese.subarray(0, 1))
+    await once(stdout, 'end')
+    expect(output).toBe('深😀ok\r\nnext\r\n�')
+    stderr.end(emoji.subarray(0, 2))
+    await once(stderr, 'end')
+    expect(output).toBe('深😀ok\r\nnext\r\n��')
+    expect(onExit).not.toHaveBeenCalled()
+    child.emit('close', 7)
+    expect(onExit).toHaveBeenCalledExactlyOnceWith(7)
+  })
+})
 
 describe('@devframes/plugin-terminals', () => {
   let server: TerminalsServer
@@ -151,6 +230,51 @@ describe('@devframes/plugin-terminals', () => {
 
     const output = await collectUntil(reader, acc => acc.includes('winch='))
     expect(output).toContain('winch=120')
+  })
+
+  it('reports the exit while a pipe is open and prints the exit line after the last output', async () => {
+    const client = bootClient(server.port)
+    const child = mockPipe(101)
+    const { id } = await call<TerminalSessionInfo>(client, 'devframes:plugin:terminals:spawn', { command: NODE, mode: 'readonly' })
+    expect((await sessions(server))[0]?.pid).toBe(101)
+
+    child.emit('exit', 7)
+    const [session] = await sessions(server)
+    expect(session).toMatchObject({ status: 'error', exitCode: 7 })
+    expect(session?.pid).toBeUndefined()
+
+    child.stdout.end()
+    child.stderr.end('tail')
+    child.emit('close', 7)
+    const output = await collectUntil(subscribe(client, id), text => text.includes('exited with code 7'))
+    expect(stripVTControlCharacters(output).trim()).toBe('tail\r\n[process exited with code 7]')
+  })
+
+  it('keeps the exit code on restart and ignores late output from the previous run', async () => {
+    const client = bootClient(server.port)
+    const first = mockPipe(101)
+    const { id } = await call<TerminalSessionInfo>(client, 'devframes:plugin:terminals:spawn', { command: NODE, mode: 'readonly' })
+    first.emit('exit', 7)
+
+    const second = mockPipe(102)
+    await call(client, 'devframes:plugin:terminals:restart', { id })
+    first.stdout.end('stale')
+    first.stderr.end()
+    expect((await sessions(server))[0]).toMatchObject({ status: 'running', pid: 102 })
+
+    // The old close must not cut off the second run's remaining output.
+    second.emit('exit', 0)
+    first.emit('close', 7)
+    second.stdout.end('second')
+    second.stderr.end()
+    second.emit('close', 0)
+    const output = await collectUntil(subscribe(client, id), text => text.includes('exited with code 0'))
+    expect(stripVTControlCharacters(output).split('\r\n').filter(Boolean)).toEqual([
+      '[process exited with code 7]',
+      '[restarting…]',
+      'second',
+      '[process exited with code 0]',
+    ])
   })
 
   it('restarts a session in place, reusing the same id', async () => {
