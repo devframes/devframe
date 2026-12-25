@@ -1,9 +1,11 @@
 import type { DevframeRpcConnection, WsOriginRegistry } from 'devframe/rpc/transports/ws-server'
 import type { Server } from 'node:http'
 import type { DevframeAuthHandler } from '../node/auth/handler'
+import type { DevframeInstanceRecord } from '../node/instance-registry'
 import type { StartedServer } from '../node/instance-shell'
 import type { ConnectionMeta } from '../types/context'
 import type { DevframeDefinition, DevframeSseOptions, DevframeWsOptions, McpSetting } from '../types/devframe'
+import type { DevframeStorageScope } from '../types/host'
 import type { StaticAssetsSource } from '../types/remote-assets'
 import type { DevframeNodeRpcSession, DevframeNodeRpcSessionMeta } from '../types/rpc'
 import { createServer } from 'node:http'
@@ -123,6 +125,18 @@ export interface CreateDevServerOptions {
    */
   onReady?: (info: { origin: string, port: number, app: H3 }) => void | Promise<void>
   /**
+   * Override persisted state storage paths per `DevframeStorageScope`.
+   * Forwarded to `initDevframe`; omitted uses the standalone host layout
+   * (`~/.<id>/devframe/` for the global scope).
+   */
+  getStorageDir?: (scope: DevframeStorageScope) => string
+  /**
+   * Publish this server in the global instance registry so discovery tooling
+   * (`devframe connect`) finds it. Defaults to `true`. Pass `false` to keep an
+   * embedded server out of the registry, or an object to override record fields.
+   */
+  register?: boolean | Partial<DevframeInstanceRecord>
+  /**
    * Proceed even when the definition declares `capabilities.dev: false`.
    * `createDevServer` otherwise refuses such a definition (`DF0058`); this
    * only matters for a caller invoking it directly, bypassing the CLI.
@@ -194,12 +208,13 @@ export async function createDevServer(
     flags,
     onPeerConnect: options.onPeerConnect,
     onPeerDisconnect: options.onPeerDisconnect,
+    getStorageDir: options.getStorageDir,
     /**
      * Publish in the global registry so discovery tooling (`devframe connect`)
      * finds the server without port guessing. The instance owns the record's
      * lifecycle, written once its (pinned) origin resolves, removed on close.
      */
-    register: true,
+    register: options.register ?? true,
     /**
      * This server is devframe's own, and nothing else handles its upgrades, so
      * off-route upgrade attempts are rejected promptly.
