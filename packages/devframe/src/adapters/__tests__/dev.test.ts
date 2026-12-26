@@ -525,7 +525,14 @@ describe('adapters/dev', () => {
     }
   })
 
-  it('forwards getStorageDir to persisted state paths', async () => {
+  it('forwards getStorageDir to persisted state paths', async ({ onTestFinished }) => {
+    const home = mkdtempSync(join(tmpdir(), 'devframe-home-'))
+    vi.stubEnv('HOME', home)
+    vi.stubEnv('USERPROFILE', home)
+    onTestFinished(() => {
+      vi.unstubAllEnvs()
+    })
+
     const storageDir = mkdtempSync(join(tmpdir(), 'devframe-storage-'))
     const scopes: string[] = []
     const devframe = defineDevframe({
@@ -560,9 +567,9 @@ describe('adapters/dev', () => {
 
       const authFile = join(storageDir, 'global', 'auth.json')
       await vi.waitFor(() => expect(existsSync(authFile)).toBe(true), { timeout: 2000 })
-      expect(JSON.parse(readFileSync(authFile, 'utf8'))).toMatchObject({
-        trusted: expect.any(Object),
-      })
+      const { trusted } = JSON.parse(readFileSync(authFile, 'utf8'))
+      expect(Object.hasOwn(trusted, exchange.authToken!)).toBe(true)
+      expect(existsSync(join(home, `.${devframe.id}`))).toBe(false)
       expect(scopes).toContain('global')
     }
     finally {
@@ -978,7 +985,6 @@ describe('adapters/dev', () => {
 
       try {
         const { readDevframeInstances } = await import('../../node/instance-registry')
-        await new Promise(resolve => setTimeout(resolve, 100))
         expect(readDevframeInstances({ instancesDir: registryDir })).toEqual([])
       }
       finally {
