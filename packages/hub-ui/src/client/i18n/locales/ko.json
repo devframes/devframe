@@ -21,6 +21,7 @@
 
   "dock.settings": "설정",
   "dock.unauthorized": "인증되지 않음",
+  "dock.connectionError": "연결 오류",
   "dock.edgePosition": "가장자리 위치",
   "dock.floatMode": "플로팅 모드",
   "dock.popup": "팝업",
@@ -135,6 +136,9 @@
   "auth.reissueFailed": "새 코드를 요청할 수 없습니다. 다시 시도하세요.",
   "auth.mismatch": "코드가 일치하지 않습니다. 터미널을 확인하고 다시 시도하세요.",
   "auth.failed": "인증 중 문제가 발생했습니다. 다시 시도하세요.",
+  "auth.connectionTitle": "연결 실패",
+  "auth.connectionBody": "페이지가 서버에 연결하지 못해 인증 코드가 출력되지 않았습니다. 브라우저 콘솔, 페이지의 Content-Security-Policy(connect-src), 리버스 프록시, 서버 로그를 확인하세요.",
+  "auth.connectionDetail": "세부 정보: {message}",
 
   "iframe.crossOrigin": "교차 출처",
   "iframe.crossOriginHint": "교차 출처 iframe",

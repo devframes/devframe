@@ -2,11 +2,22 @@
   --un-text-opacity: 100%;
 }
 
-/* Keep portaled select options scrollable within the available window height.
- * Reserve the two border pixels on FormSelect's enclosing content. */
-[data-reka-select-viewport] {
-  max-height: calc(var(--reka-select-content-available-height) - 2px);
-  overscroll-behavior-y: contain;
+/* @ui-sdk/core injects its runtime popover reset into document.head, which
+ * cannot cross the shadow boundary; repeat the rule inside @layer ui-sdk here. */
+@layer ui-sdk {
+  :where([data-slot][popover]) {
+    inset: auto;
+    width: auto;
+    height: auto;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    color: inherit;
+    background: none;
+  }
 }
 
 /*
@@ -152,11 +163,19 @@
   20%, 60% { transform: translateX(-5px); }
   40%, 80% { transform: translateX(5px); }
 }
+@keyframes devframes-caret-blink {
+  0%, 70%, 100% { opacity: 1; }
+  20%, 50% { opacity: 0; }
+}
 .devframes-shake {
   animation: devframes-shake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97);
 }
+.devframes-otp-caret {
+  animation: devframes-caret-blink 1.2s ease-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
-  .devframes-shake {
+  .devframes-shake,
+  .devframes-otp-caret {
     animation: none;
   }
   #devframes-edge-panel {

@@ -1,16 +1,15 @@
 /// <reference types="vite/client" />
 
+import { createAgent, registerTools } from '@ui-sdk/vue/agent'
 import { createApp } from 'vue'
 import { applyPanelBranding } from '../../../design/panel-theme'
 import App from './App.vue'
+import '@ui-sdk/core/layer.css'
 import 'virtual:uno.css'
-import 'vue-afloat/style.css'
 import '@antfu/design/styles.css'
 import './style.css'
 import '../../../design/primary-ramp.css'
 
-// The shared design tokens flip on the `.dark` class; mirror the OS preference
-// onto <html> (the other devframe plugins follow the same approach).
 const mq = window.matchMedia('(prefers-color-scheme: dark)')
 function applyScheme(dark: boolean): void {
   document.documentElement.classList.toggle('dark', dark)
@@ -18,6 +17,16 @@ function applyScheme(dark: boolean): void {
 }
 applyScheme(mq.matches)
 mq.addEventListener('change', e => applyScheme(e.matches))
+
+const agent = createAgent({
+  allow: step => !step.confirm,
+})
+const unregisterAgentTools = typeof document !== 'undefined'
+  ? registerTools(agent, {
+      allow: () => true,
+    })
+  : () => {}
+import.meta.hot?.dispose(() => unregisterAgentTools())
 
 createApp(App).mount('#app')
 

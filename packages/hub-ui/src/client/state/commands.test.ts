@@ -287,6 +287,43 @@ describe('same-origin iframe shortcut forwarding', () => {
     expect(repeat.defaultPrevented).toBe(true)
     expect(repeat.stopPropagation).toHaveBeenCalledOnce()
   })
+
+  it('leaves Escape to open ui-sdk popovers instead of triggering panel-close shortcuts', async () => {
+    const { context } = await setup()
+    const closePanel = vi.fn()
+    context.register({
+      id: 'test:close-panel',
+      source: 'client',
+      title: 'Close',
+      keybindings: [
+        { key: 'Escape' },
+      ],
+      action: closePanel,
+    })
+    const openPopover = {
+      tagName: 'DIV',
+      hasAttribute: (name: string) => name === 'popover' || name === 'data-open',
+    }
+    // eslint-disable-next-line slop/no-chained-type-assertions -- Node has no KeyboardEvent; this fixture supplies the fields the shortcut handler reads.
+    const esc = Object.assign(new Event('keydown', { cancelable: true }), {
+      key: 'Escape',
+      metaKey: false,
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+      isComposing: false,
+      repeat: false,
+      composedPath: () => [
+        openPopover,
+        { tagName: 'BODY' },
+      ],
+      stopPropagation: vi.fn(),
+    }) as unknown as KeyboardEvent
+    Object.defineProperty(esc, 'target', { value: openPopover })
+    handleIframeShortcut(esc, context)
+    expect(closePanel).not.toHaveBeenCalled()
+    expect(esc.defaultPrevented).toBe(false)
+  })
 })
 
 describe('keybindings seeded by the host', () => {

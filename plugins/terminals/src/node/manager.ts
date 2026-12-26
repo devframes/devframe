@@ -117,6 +117,18 @@ function defaultShell(): string {
   return process.env.SHELL || 'bash'
 }
 
+/** Write the exit line once, after the last output or just before a restart. */
+function finishOutput(session: ManagedSession): void {
+  const { exitCode } = session.info
+  if (!session.proc || exitCode === undefined)
+    return
+  session.proc = undefined
+  session.osc?.dispose()
+  session.osc = undefined
+  if (!session.sink.closed)
+    session.sink.write(`\r\n\x1B[2m[process exited with code ${exitCode}]\x1B[0m\r\n`)
+}
+
 /**
  * Owns terminal session lifecycle: spawns PTY / piped backends, streams
  * their output over the `devframes:plugin:terminals:output` channel (one
@@ -388,27 +400,31 @@ export class TerminalManager {
     })
 
     proc.onData((data) => {
+      if (session.proc !== proc)
+        return
       osc.feed(data)
       if (!sink.closed)
         sink.write(data)
     })
-    proc.onExit((code) => {
-      // Ignore the exit of a process replaced by restart().
-      if (session.proc !== proc)
+    const markExited = (code: number): void => {
+      if (session.proc !== proc || session.info.exitCode !== undefined)
         return
       this.stopProcessPoll(session)
-      // Stop parsing, but keep the last reported title/cwd on the session.
-      session.osc?.dispose()
-      session.osc = undefined
       session.info.status = code === 0
         ? 'exited'
         : 'error'
       session.info.exitCode = code
       session.info.pid = undefined
       session.info.processName = undefined
-      if (!sink.closed)
-        sink.write(`\r\n\x1B[2m[process exited with code ${code}]\x1B[0m\r\n`)
       this.publish()
+    }
+    proc.onProcessExit?.(markExited)
+    proc.onExit((code) => {
+      if (session.proc !== proc)
+        return
+      // PTYs and failed spawns report the result here.
+      markExited(code)
+      finishOutput(session)
     })
 
     this.startProcessPoll(session)
@@ -488,6 +504,7 @@ export class TerminalManager {
     const session = this.sessions.get(id)
     if (!session)
       throw diagnostics.DP_TERMINALS_0001({ id })
+    finishOutput(session)
     const previous = session.proc
     session.proc = undefined
     this.stopProcessPoll(session)

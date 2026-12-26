@@ -1,6 +1,8 @@
 import type { Decorator, Preview } from '@storybook/vue3-vite'
 import { setLocalePreference } from '../src/client/i18n'
 import { HUB_UI_LOCALES } from '../src/locales'
+// Layer declaration first so UnoCSS utilities always win over @ui-sdk/core base rules.
+import '@ui-sdk/core/layer.css'
 // Reset first so uno utilities win over its resets, matching the production
 // `[reset, userStyle, unoCss, ...]` order; otherwise stories lose the reset.
 import '@unocss/reset/tailwind.css'

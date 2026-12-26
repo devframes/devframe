@@ -1,4 +1,3 @@
-import type { Buffer } from 'node:buffer'
 import type { IPty } from 'zigpty'
 import type { TerminalBackend } from './types'
 import { spawn as spawnChild } from 'node:child_process'
@@ -16,6 +15,9 @@ export interface TerminalProcess {
   resize: (cols: number, rows: number) => void
   kill: (signal?: string) => void
   onData: (cb: (data: string) => void) => void
+  /** A piped command can exit while another process still holds its output pipes. */
+  onProcessExit?: (cb: (exitCode: number) => void) => void
+  /** Report the result after the backend finishes delivering output. */
   onExit: (cb: (exitCode: number) => void) => void
   /**
    * Current foreground process name of the controlling TTY, when the
@@ -191,13 +193,13 @@ function spawnPipe(options: SpawnBackendOptions): TerminalProcess {
     windowsHide: true,
   })
 
-  child.stdout?.on('data', (chunk: Buffer) => emitData(chunk.toString('utf8')))
-  child.stderr?.on('data', (chunk: Buffer) => emitData(chunk.toString('utf8')))
+  child.stdout?.setEncoding('utf8').on('data', emitData)
+  child.stderr?.setEncoding('utf8').on('data', emitData)
   child.on('error', (error) => {
     emitData(`\r\n[failed to start: ${error.message}]\r\n`)
     emitExit(1)
   })
-  child.on('exit', code => emitExit(code ?? 0))
+  child.on('close', code => emitExit(code ?? 0))
 
   return {
     backend: 'pipe',
@@ -218,6 +220,7 @@ function spawnPipe(options: SpawnBackendOptions): TerminalProcess {
       }
     },
     onData: cb => dataCbs.push(cb),
+    onProcessExit: cb => child.once('exit', code => cb(code ?? 0)),
     onExit: cb => exitCbs.push(cb),
   }
 }

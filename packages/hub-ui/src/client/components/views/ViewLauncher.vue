@@ -2,8 +2,17 @@
 import type { DevframeViewLauncherStatus } from '@devframes/hub'
 import type { DocksContext } from '@devframes/hub/client'
 import type { HubViewLauncher } from '../../types'
-import ActionButton from '@antfu/design/components/Action/ActionButton.vue'
 import { HUB_EVENTS } from '@devframes/hub/constants'
+import { Button } from '@ui-sdk/vue/button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectItemIndicator,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '@ui-sdk/vue/select'
 import { computed, ref, watch } from 'vue'
 import { TERMINALS_DOCK_ID } from '../../constants'
 import { t } from '../../i18n'
@@ -18,6 +27,10 @@ const props = defineProps<{
 // Selectable launch roots the owner attached to the entry. When present a
 // picker is shown and the chosen root travels with the launch as `{ root }`.
 const roots = computed(() => props.entry.launcher.roots)
+const rootItems = computed(() => (roots.value ?? []).map(root => ({
+  value: root.value,
+  label: root.label,
+})))
 const selectedRoot = ref<string | undefined>(roots.value?.[0]?.value)
 
 // Keep the selection valid as roots change: default to the first root, and
@@ -99,31 +112,47 @@ const canLaunch = computed(() => status.value === 'idle' || status.value === 'er
     </h1>
     <p>{{ entry.launcher.description }}</p>
 
-    <label v-if="roots?.length" class="flex flex-col gap-1 max-w-full w-64 items-start">
-      <span class="text-xs op60">{{ t('launcher.root') }}</span>
-      <select
-        v-model="selectedRoot"
+    <div v-if="roots?.length" class="flex flex-col gap-1 max-w-full w-64 items-start">
+      <Select
+        :items="rootItems"
+        :value="selectedRoot ?? null"
         :disabled="status === 'loading'"
-        :title="roots.find(root => root.value === selectedRoot)?.description"
-        class="w-full px3 py2 text-sm rounded-lg bg-base color-base border border-base outline-none transition-all focus-visible:ring-3 focus-visible:ring-primary-500/30 disabled:op50 disabled:pointer-events-none"
+        @value-change="value => value != null && (selectedRoot = value)"
       >
-        <option v-for="root in roots" :key="root.value" :value="root.value">
-          {{ root.label }}
-        </option>
-      </select>
-    </label>
+        <SelectLabel class="text-xs op60">
+          {{ t('launcher.root') }}
+        </SelectLabel>
+        <SelectTrigger
+          :title="roots.find(root => root.value === selectedRoot)?.description"
+          class="w-full inline-flex items-center justify-between gap-2 px3 py2 text-sm rounded-lg bg-base color-base border border-base outline-none transition-all cursor-pointer hover:bg-hover focus-visible:border-active focus-visible:ring-3 focus-visible:ring-primary-500/30 data-[disabled]:op50 data-[disabled]:pointer-events-none"
+        >
+          <SelectValue class="truncate" />
+          <span class="i-ph-caret-down w-3.5 h-3.5 op60 shrink-0" aria-hidden="true" />
+        </SelectTrigger>
+        <SelectContent class="z-dropdown min-w-[var(--select-trigger-width)] max-h-[min(18rem,var(--select-available-height,18rem))] overflow-y-auto rounded-lg border border-base bg-base p-1 text-sm color-base shadow-lg outline-none transition-[opacity,transform] duration-150 data-[starting-style]:opacity-0 data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[ending-style]:scale-95">
+          <SelectItem
+            v-for="root in roots"
+            :key="root.value"
+            :value="root.value"
+            class="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm color-base cursor-pointer select-none outline-none transition data-[highlighted]:bg-active data-[selected]:color-active data-[selected]:font-medium"
+          >
+            <span class="truncate">{{ root.label }}</span>
+            <SelectItemIndicator class="i-ph-check w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          </SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
 
-    <ActionButton
-      variant="primary"
-      class="min-w-40 justify-center"
+    <Button
+      class="btn-primary min-w-40 justify-center cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 data-[disabled]:pointer-events-none data-[disabled]:op40"
       :class="status === 'error' ? 'bg-error! border-error!' : ''"
-      :icon="iconsMap[status]"
-      :loading="status === 'loading'"
       :disabled="!canLaunch"
+      :aria-busy="status === 'loading' || undefined"
       @click="onLaunch"
     >
+      <span :class="iconsMap[status]" class="w-4 h-4 shrink-0" aria-hidden="true" />
       {{ buttonText }}
-    </ActionButton>
+    </Button>
 
     <!-- Fixed-height action zone: reserves space so the card doesn't shift as
          the status line / navigation toggle across idle → loading → done. -->
@@ -137,15 +166,14 @@ const canLaunch = computed(() => status.value === 'idle' || status.value === 'er
         <span class="truncate">{{ progress }}</span>
       </div>
 
-      <ActionButton
+      <Button
         v-if="terminalSessionId"
-        variant="text"
-        size="sm"
-        icon="i-ph-arrow-square-out-duotone"
+        class="inline-flex items-center justify-center gap-1.5 rounded px-2.5 py-1 text-sm op75 hover:op100 hover:bg-active transition cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
         @click="viewInTerminal"
       >
+        <span class="i-ph-arrow-square-out-duotone w-4 h-4 shrink-0" aria-hidden="true" />
         {{ t('launcher.viewTerminal') }}
-      </ActionButton>
+      </Button>
     </div>
   </div>
 </template>
