@@ -50,6 +50,7 @@ export function createLiveRpcClientMode(
   } = options
 
   let isTrusted = false
+  let authGeneration = 0
   let status: DevframeConnectionStatus = 'connecting'
   let connectionError: Error | null = null
   const trustedPromise = Promise.withResolvers<boolean>()
@@ -144,22 +145,24 @@ export function createLiveRpcClientMode(
   for (const name of connectionMeta.jsonSerializableMethods ?? [])
     definitions.set(name, { jsonSerializable: true })
 
-  // Hoisted out of the `createRpcClient` call so `close()` below can reach it; birpc's own
-  // `ChannelOptions` carries no reference back to what it was built from.
+  function onError(error: Error): void {
+    authGeneration++
+    setStatus('error', error)
+    events.emit(DEVFRAME_EVENTS.client.connectionError, error)
+    rejectAllPending(new DevframeConnectionError('connection', '[devframe] Connection to the devframe server failed', { cause: error }))
+  }
+
+  function onDisconnected(): void {
+    authGeneration++
+    if (status !== 'error')
+      setStatus('disconnected')
+    rejectAllPending(new DevframeConnectionError('connection', '[devframe] Disconnected from the devframe server', { cause: connectionError ?? undefined }))
+  }
+
   const channel = options.createChannel({
     definitions,
-    onError(error) {
-      setStatus('error', error)
-      events.emit(DEVFRAME_EVENTS.client.connectionError, error)
-      rejectAllPending(new DevframeConnectionError('connection', '[devframe] Connection to the devframe server failed', { cause: error }))
-    },
-    onDisconnected() {
-      // A clean close after we were connected, or a connection that never
-      // opened; either way calls can no longer be served.
-      if (status !== 'error')
-        setStatus('disconnected')
-      rejectAllPending(new DevframeConnectionError('connection', '[devframe] Disconnected from the devframe server', { cause: connectionError ?? undefined }))
-    },
+    onError,
+    onDisconnected,
   })
   const serverRpc = createRpcClient<DevframeRpcServerFunctions, DevframeRpcClientFunctions>(
     clientRpc.functions,
@@ -186,6 +189,7 @@ export function createLiveRpcClientMode(
   let currentAuthToken: string | undefined = authToken
 
   async function requestTrustWithToken(token: string) {
+    const generation = authGeneration
     currentAuthToken = token
 
     const result = await serverRpc.$call('anonymous:devframe:auth', {
@@ -199,6 +203,8 @@ export function createLiveRpcClientMode(
       origin: location.origin,
     })
 
+    if (generation !== authGeneration)
+      return false
     isTrusted = result.isTrusted
     // Only settle the trust gate on success; on failure the client can still
     // authenticate via `requestTrustWithCode`, so leave `ensureTrusted` waiting.
@@ -220,12 +226,15 @@ export function createLiveRpcClientMode(
   }
 
   async function requestTrustWithCode(code: string): Promise<string | null> {
+    const generation = authGeneration
     const result = await serverRpc.$call('anonymous:devframe:auth:exchange', {
       code,
       ua: navigator.userAgent,
       origin: location.origin,
     })
 
+    if (generation !== authGeneration)
+      return null
     const token = result?.authToken ?? null
     if (token) {
       currentAuthToken = token
@@ -255,7 +264,17 @@ export function createLiveRpcClientMode(
     // returns `false` for an unauthenticated client (empty/unknown token), which
     // then authenticates via `requestTrustWithCode`. The trust gate stays open
     // until then.
-    return requestTrustWithToken(currentAuthToken ?? '')
+    try {
+      return await requestTrustWithToken(currentAuthToken ?? '')
+    }
+    catch (error) {
+      if (status === 'connecting') {
+        onError(error instanceof Error
+          ? error
+          : new Error(String(error)))
+      }
+      throw error
+    }
   }
 
   async function ensureTrusted(timeout = 60_000): Promise<boolean> {
@@ -342,7 +361,12 @@ export function createLiveRpcClientMode(
       )
     },
     close: () => {
-      channel.close()
+      try {
+        channel.close()
+      }
+      finally {
+        onDisconnected()
+      }
     },
   }
 }
