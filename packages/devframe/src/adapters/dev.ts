@@ -126,14 +126,14 @@ export interface CreateDevServerOptions {
   onReady?: (info: { origin: string, port: number, app: H3 }) => void | Promise<void>
   /**
    * Override persisted state storage paths per `DevframeStorageScope`.
-   * Forwarded to `initDevframe`; omitted uses the standalone host layout
+   * Defaults to the storage paths from `initDevframe`
    * (`~/.<id>/devframe/` for the global scope).
    */
   getStorageDir?: (scope: DevframeStorageScope) => string
   /**
-   * Publish this server in the global instance registry so discovery tooling
-   * (`devframe connect`) finds it. Defaults to `true`. Pass `false` to keep an
-   * embedded server out of the registry, or an object to override record fields.
+   * Register the dev server for discovery through `devframe connect`.
+   * Defaults to `true`. Pass `false` to skip registration or an object
+   * to override record fields.
    */
   register?: boolean | Partial<DevframeInstanceRecord>
   /**
