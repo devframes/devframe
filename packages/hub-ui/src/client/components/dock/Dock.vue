@@ -10,6 +10,7 @@ import { docksSplitGroupsWithCapacity, getEntryGroup, resolveNextRecentDockIds, 
 import { setDocksOverflowPanel, useDocksGroupPanel } from '../../state/floating-tooltip'
 import { useSettings } from '../../state/settings-defaults'
 import { useIsRpcTrusted } from '../../utils/useIsRpcTrusted'
+import { useRpcConnectionFailure } from '../../utils/useRpcConnectionFailure'
 import { useSafeArea } from '../../utils/useSafeArea'
 import BrandMark from '../icons/BrandMark.vue'
 import {
@@ -80,6 +81,8 @@ const isRpcTrusted = useIsRpcTrusted(context, (isTrusted) => {
     context.panel.session.open = false
   }
 })
+
+const { failed: rpcConnectionFailed } = useRpcConnectionFailure(context)
 
 const groupedEntries = computed(() => context.docks.groupedEntries)
 
@@ -339,7 +342,7 @@ onMounted(() => {
                 :class="context.panel.isVertical ? 'rotate-270' : 'rotate-0'"
               />
               <div class="ws-nowrap text-amber">
-                {{ t('dock.unauthorized') }}
+                {{ rpcConnectionFailed ? t('dock.connectionError') : t('dock.unauthorized') }}
               </div>
             </div>
           </button>

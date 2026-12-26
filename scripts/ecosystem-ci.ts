@@ -1,10 +1,13 @@
-import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, relative, resolve, sep } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
+import { execSync } from 'tinyexec'
+import { isAlias, isMap, isScalar, parseDocument, visit } from 'yaml'
 
-const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const rootDir = resolve(import.meta.dirname, '..')
 const ecosystemDir = resolve(rootDir, '.ecosystem')
 const devtoolsDir = resolve(ecosystemDir, 'devtools')
 
@@ -15,11 +18,7 @@ const KEEP = process.env.ECOSYSTEM_KEEP === '1'
 interface PackageManifest {
   name: string
   version: string
-  pnpm?: {
-    overrides?: Record<string, string>
-    [key: string]: unknown
-  }
-  [key: string]: unknown
+  dependencies?: Record<string, string>
 }
 
 async function main(): Promise<void> {
@@ -30,9 +29,12 @@ async function main(): Promise<void> {
   log(`Packed devframe: ${tarball}`)
 
   prepareClone(ref)
-  patchPackageJson(devtoolsDir, tarball)
+  patchWorkspace(tarball)
 
-  run('pnpm', ['install', '--no-frozen-lockfile'], devtoolsDir)
+  // vitejs/devtools runs its build from postinstall. Delay it until verification.
+  run('pnpm', ['install', '--no-frozen-lockfile', '--ignore-scripts'], devtoolsDir)
+  verifyDevframe(tarball)
+  run('pnpm', ['rebuild', '--pending'], devtoolsDir)
   run('pnpm', ['build'], devtoolsDir)
   run('pnpm', ['test'], devtoolsDir)
 
@@ -96,31 +98,94 @@ function prepareClone(ref: string): void {
   run('git', ['checkout', '--quiet', 'FETCH_HEAD'], devtoolsDir)
 }
 
-function patchPackageJson(repoDir: string, tarball: string): void {
-  const pkgPath = resolve(repoDir, 'package.json')
-  const pkg = readManifest(pkgPath)
-  pkg.pnpm ??= {}
-  pkg.pnpm.overrides = {
-    ...(pkg.pnpm.overrides ?? {}),
-    devframe: `file:${tarball}`,
+function patchWorkspace(tarball: string): void {
+  const path = resolve(devtoolsDir, 'pnpm-workspace.yaml')
+  const doc = parseDocument(readFileSync(path, 'utf8'))
+  if (doc.errors.length || !isMap(doc.contents))
+    throw new Error(`Invalid ${path}. ${doc.errors.join(' ')}`)
+
+  const overrides = doc.get('overrides', true)
+  if (overrides !== undefined && (!isMap(overrides) || overrides.anchor))
+    throw new Error('Expected overrides to be a standalone mapping in pnpm-workspace.yaml.')
+
+  const key = ['overrides', 'devframe']
+  const previous = doc.getIn(key, true)
+  if (previous !== undefined && !isScalar(previous) && !isAlias(previous))
+    throw new Error('Expected a scalar or alias for overrides.devframe.')
+
+  // Move the shared version to its first use so later aliases still resolve.
+  if (isScalar(previous) && previous.anchor) {
+    let moved = false
+    visit(doc, {
+      Alias(_, alias) {
+        if (moved)
+          return visit.BREAK
+        if (alias.source === previous.anchor && alias.resolve(doc) === previous) {
+          moved = true
+          return previous
+        }
+      },
+    })
   }
-  writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`)
-  log(`Patched ${pkgPath}: devframe -> file:${tarball}`)
+  doc.setIn(key, doc.createNode(`file:${tarball}`))
+  writeFileSync(path, doc.toString())
+}
+
+function packageFiles(dir: string): string[] {
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter(file => file.isFile())
+    .map(file => relative(dir, resolve(file.parentPath, file.name)))
+    .filter(path => !path.startsWith(`node_modules${sep}`))
+}
+
+function verifyDevframe(tarball: string): void {
+  const consumer = resolve(devtoolsDir, 'packages/core')
+  const manifest = resolve(consumer, 'package.json')
+  if (!readManifest(manifest).dependencies?.devframe)
+    throw new Error('Expected packages/core to depend on devframe.')
+
+  // A fresh Node process avoids the tsx path aliases in this repository.
+  const entry = fileURLToPath(execFileSync(process.execPath, [
+    '--input-type=module',
+    '-e',
+    'process.stdout.write(import.meta.resolve("devframe"))',
+  ], { cwd: consumer, encoding: 'utf8' }))
+  const installed = dirname(createRequire(manifest).resolve('devframe/package.json'))
+  if (!installed.startsWith(devtoolsDir + sep) || !entry.startsWith(installed + sep))
+    throw new Error(`Unexpected devframe entry at ${entry} for packages/core.`)
+
+  const temp = mkdtempSync(resolve(ecosystemDir, 'packed-'))
+  try {
+    run('tar', ['-xzf', tarball], temp)
+    const packed = resolve(temp, 'package')
+    const files = new Set([
+      ...packageFiles(packed),
+      ...packageFiles(installed),
+    ])
+    for (const file of files) {
+      const source = resolve(packed, file)
+      const target = resolve(installed, file)
+      if (!existsSync(source) || !existsSync(target) || !readFileSync(source).equals(readFileSync(target)))
+        throw new Error(`Installed file ${target} differs from ${tarball}.`)
+    }
+    log(`Verified packed devframe for packages/core at ${entry}`)
+  }
+  finally {
+    rmSync(temp, { recursive: true, force: true })
+  }
 }
 
 function readManifest(file: string): PackageManifest {
   return JSON.parse(readFileSync(file, 'utf8')) as PackageManifest
 }
 
-function run(cmd: string, args: string[], cwd: string = rootDir): void {
+function run(cmd: string, args: string[], cwd: string): void {
   log(`$ ${cmd} ${args.join(' ')}  (in ${cwd})`)
-  const result = spawnSync(cmd, args, { cwd, stdio: 'inherit', shell: false })
-  if (result.error)
-    throw new Error(`Command failed to spawn: ${cmd} ${args.join(' ')}: ${result.error.message}`)
-  if (result.signal)
-    throw new Error(`Command terminated by signal ${result.signal}: ${cmd} ${args.join(' ')}`)
-  if (result.status !== 0)
-    throw new Error(`Command failed (exit ${result.status ?? 'unknown'}): ${cmd} ${args.join(' ')}`)
+  execSync(cmd, args, {
+    nodePath: false,
+    throwOnError: true,
+    nodeOptions: { cwd, stdio: 'inherit' },
+  })
 }
 
 function log(msg: string): void {
@@ -131,5 +196,5 @@ main().catch((err) => {
   console.error(err instanceof Error
     ? err.message
     : err)
-  process.exit(1)
+  process.exitCode = 1
 })

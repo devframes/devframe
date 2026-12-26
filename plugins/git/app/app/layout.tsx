@@ -6,7 +6,7 @@ import '../../../../design/primary-ramp.css'
 
 export const metadata: Metadata = {
   title: 'Git Dashboard',
-  description: 'A devframe Git integration with a Next.js App Router + shadcn/ui SPA.',
+  description: 'A devframe Git integration with a Next.js App Router SPA.',
 }
 
 // Set the theme class before paint to avoid a flash of the wrong theme.

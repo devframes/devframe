@@ -1,8 +1,25 @@
 <script setup lang="ts">
 import type { AssetInfo, AssetType } from './connect'
-import ActionButton from '@antfu/design/components/Action/ActionButton.vue'
-import FormTextInput from '@antfu/design/components/Form/FormTextInput.vue'
-import OverlayModal from '@antfu/design/components/Overlay/OverlayModal.vue'
+import {
+  AlertDialog,
+  AlertDialogBackdrop,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from '@ui-sdk/vue/alert-dialog'
+import { Button } from '@ui-sdk/vue/button'
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
+} from '@ui-sdk/vue/dialog'
+import { Field, FieldLabel } from '@ui-sdk/vue/field'
+import { createFileInputController, FileInput, FileInputDropzone } from '@ui-sdk/vue/file-input'
+import { Input } from '@ui-sdk/vue/input'
+import { Resizable, ResizableHandle, ResizablePanel } from '@ui-sdk/vue/resizable'
 import { computed, onMounted, ref } from 'vue'
 import AssetDetails from './components/AssetDetails.vue'
 import AssetGrid from './components/AssetGrid.vue'
@@ -10,23 +27,31 @@ import AssetTree from './components/AssetTree.vue'
 import Toolbar from './components/Toolbar.vue'
 import TypeFilter from './components/TypeFilter.vue'
 import { useAssets } from './composables/useAssets'
-import { useFileDrop } from './composables/useFileDrop'
 import { useLocalStorage } from './composables/useLocalStorage'
 import { useUpload } from './composables/useUpload'
-import { connectionBody, connectionGlyph, connectionPanel, connectionState, connectionTitle } from './design'
+import {
+  button,
+  connectionBody,
+  connectionGlyph,
+  connectionPanel,
+  connectionState,
+  connectionTitle,
+  input,
+  modalBackdrop,
+  modalCard,
+  resizableHandle,
+} from './design'
 import { ASSET_TYPES } from './utils/assetType'
 
 type ViewMode = 'grid' | 'list'
 
-const MIN_PANEL_WIDTH = 320
-const MAX_PANEL_WIDTH = 900
-const DEFAULT_PANEL_WIDTH = 480
+const DEFAULT_PANEL_PERCENT = 38
 
 const { assets, capabilities, loading, error, isStatic, status, rpc, connect, refresh } = useAssets()
 onMounted(connect)
 
 const view = useLocalStorage<ViewMode>('devframes:plugin:assets:view', 'grid')
-const panelWidth = useLocalStorage<number>('devframes:plugin:assets:panelWidth', DEFAULT_PANEL_WIDTH)
+const panelSize = useLocalStorage<number>('devframes:plugin:assets:panelSize', DEFAULT_PANEL_PERCENT)
 const search = ref('')
 const typeState = ref<Partial<Record<AssetType, boolean>>>({})
 const selected = ref<AssetInfo | undefined>()
@@ -34,7 +59,7 @@ const selectedPaths = ref<Set<string>>(new Set())
 const mkdirOpen = ref(false)
 const newFolderName = ref('')
 const bulkDeleteOpen = ref(false)
-const fileInput = ref<HTMLInputElement | null>(null)
+const fileInput = createFileInputController()
 
 const { uploading, errors: uploadErrors, uploadFiles } = useUpload(rpc, () => void refresh())
 
@@ -46,7 +71,6 @@ const banner = computed(() => error.value ?? (uploadErrors.value.length
   ? uploadErrors.value.join(' · ')
   : null))
 
-// Types present in the listing, with counts, in canonical display order.
 const typeItems = computed(() => {
   const counts = new Map<AssetType, number>()
   for (const asset of assets.value ?? [])
@@ -85,17 +109,11 @@ function toggleSelect(path: string): void {
   selectedPaths.value = next
 }
 
-function uploadSelected(files: FileList): void {
-  void uploadFiles(Array.from(files).map(file => ({ file, targetPath: file.name })))
-}
-
-const { dragging } = useFileDrop(() => canWrite.value, uploadSelected)
-
-function onFilePick(e: Event): void {
-  const input = e.target as HTMLInputElement
-  if (input.files?.length)
-    uploadSelected(input.files)
-  input.value = '' // reset so picking the same file again still fires `change`
+function onFilesChosen(files: File[]): void {
+  if (!files.length || !canWrite.value)
+    return
+  void uploadFiles(files.map(file => ({ file, targetPath: file.name })))
+  fileInput.clear()
 }
 
 async function handleBulkDelete(): Promise<void> {
@@ -105,7 +123,6 @@ async function handleBulkDelete(): Promise<void> {
     paths: Array.from(selectedPaths.value),
   })
   selectedPaths.value = new Set()
-  bulkDeleteOpen.value = false
   await refresh()
 }
 
@@ -120,24 +137,13 @@ async function handleMkdir(): Promise<void> {
   await refresh()
 }
 
-function startResize(e: PointerEvent): void {
-  e.preventDefault()
-  const startX = e.clientX
-  const startWidth = panelWidth.value
-  document.body.style.userSelect = 'none'
-  document.body.style.cursor = 'col-resize'
-  function onMove(ev: PointerEvent): void {
-    // Panel is on the right, so dragging its left edge leftwards widens it.
-    panelWidth.value = Math.min(Math.max(startWidth + (startX - ev.clientX), MIN_PANEL_WIDTH), MAX_PANEL_WIDTH)
-  }
-  function onUp(): void {
-    document.body.style.userSelect = ''
-    document.body.style.cursor = ''
-    window.removeEventListener('pointermove', onMove)
-    window.removeEventListener('pointerup', onUp)
-  }
-  window.addEventListener('pointermove', onMove)
-  window.addEventListener('pointerup', onUp)
+function onLayoutCommit(layout: number[]): void {
+  if (typeof layout[1] === 'number' && layout[1] > 0)
+    panelSize.value = Math.round(layout[1])
+}
+
+function reload(): void {
+  location.reload()
 }
 </script>
 
@@ -150,9 +156,9 @@ function startResize(e: PointerEvent): void {
     <div :class="connectionBody()">
       {{ connState.body }}
     </div>
-    <ActionButton v-if="connState.reloadable" @click="() => location.reload()">
+    <Button v-if="connState.reloadable" :class="button({ variant: 'primary' })" @click="reload">
       Reload
-    </ActionButton>
+    </Button>
   </div>
 
   <div v-else class="flex h-screen flex-col bg-base color-base">
@@ -166,7 +172,7 @@ function startResize(e: PointerEvent): void {
       :read-only="readOnly"
       :uploading="uploading"
       :selected-count="selectedPaths.size"
-      @upload="fileInput?.click()"
+      @upload="fileInput.open()"
       @new-folder="mkdirOpen = true"
       @bulk-delete="bulkDeleteOpen = true"
       @clear-selection="selectedPaths = new Set()"
@@ -178,90 +184,134 @@ function startResize(e: PointerEvent): void {
       {{ banner }}
     </div>
 
-    <div class="flex min-h-0 flex-1">
-      <main class="min-h-0 flex-1 overflow-auto">
-        <div v-if="loading" class="flex h-full items-center justify-center op-fade text-sm">
-          Loading assets…
-        </div>
-        <div v-else-if="filtered.length === 0" class="flex h-full items-center justify-center op-fade text-sm">
-          No assets found.
-        </div>
-        <AssetGrid
-          v-else-if="view === 'grid'"
-          :assets="filtered"
-          :selectable="canWrite"
-          :selected-paths="selectedPaths"
-          @select-toggle="toggleSelect"
-          @select="selected = $event"
-        />
-        <AssetTree
-          v-else
-          :assets="filtered"
-          :selected-path="selected?.path"
-          :selectable="canWrite"
-          :selected-paths="selectedPaths"
-          @select-toggle="toggleSelect"
-          @select="selected = $event"
-        />
-      </main>
-
-      <aside
-        v-if="selected"
-        class="relative min-h-0 shrink-0 border-l border-base bg-base"
-        :style="{ width: `${panelWidth}px` }"
-      >
-        <div
-          class="absolute left-0 top-0 z-10 h-full w-1.5 -translate-x-1/2 cursor-col-resize hover:bg-active"
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize details panel"
-          @pointerdown="startResize"
-        />
-        <div class="h-full min-h-0 overflow-y-auto">
-          <AssetDetails
-            :asset="selected"
-            :rpc="rpc"
-            :can-write="canWrite"
-            @close="selected = undefined"
-            @changed="() => void refresh()"
+    <Resizable
+      class="flex min-h-0 flex-1"
+      @layout-commit="onLayoutCommit"
+    >
+      <ResizablePanel id="assets-browser" :min-size="30" class="min-h-0 overflow-auto">
+        <main class="min-h-full">
+          <div v-if="loading" class="flex h-full items-center justify-center op-fade text-sm">
+            Loading assets…
+          </div>
+          <div v-else-if="filtered.length === 0" class="flex h-full items-center justify-center op-fade text-sm">
+            No assets found.
+          </div>
+          <AssetGrid
+            v-else-if="view === 'grid'"
+            :assets="filtered"
+            :selectable="canWrite"
+            :selected-paths="selectedPaths"
+            @select-toggle="toggleSelect"
+            @select="selected = $event"
           />
+          <AssetTree
+            v-else
+            :assets="filtered"
+            :selected-path="selected?.path"
+            :selectable="canWrite"
+            :selected-paths="selectedPaths"
+            @select-toggle="toggleSelect"
+            @select="selected = $event"
+          />
+        </main>
+      </ResizablePanel>
+
+      <template v-if="selected">
+        <ResizableHandle aria-label="Resize details panel" :class="resizableHandle()" />
+
+        <ResizablePanel
+          id="assets-details"
+          :default-size="panelSize"
+          min-size="320px"
+          max-size="900px"
+          class="min-h-0 overflow-y-auto bg-base"
+        >
+          <aside class="h-full min-h-0">
+            <AssetDetails
+              :asset="selected"
+              :rpc="rpc"
+              :can-write="canWrite"
+              @close="selected = undefined"
+              @changed="() => void refresh()"
+            />
+          </aside>
+        </ResizablePanel>
+      </template>
+    </Resizable>
+
+    <FileInput
+      v-if="canWrite"
+      multiple
+      :controller="fileInput"
+      aria-label="Upload asset files"
+      @value-change="onFilesChosen"
+    >
+      <FileInputDropzone
+        target="document"
+        class="pointer-events-none fixed inset-0 z-drawer-content hidden items-center justify-center bg-base/80 backdrop-blur-sm data-[dragging]:flex"
+      >
+        <div class="flex flex-col items-center gap-2 rounded-xl border-2 border-active border-dashed px-10 py-8 text-lg color-active">
+          <span class="i-ph-cloud-arrow-up-duotone text-3xl" aria-hidden="true" />
+          <span>Drop files to upload</span>
         </div>
-      </aside>
-    </div>
+      </FileInputDropzone>
+    </FileInput>
 
-    <!-- Direct file picker for the Upload button, no modal. -->
-    <input ref="fileInput" type="file" multiple class="hidden" @change="onFilePick">
+    <Dialog v-model:open="mkdirOpen">
+      <DialogBackdrop :class="modalBackdrop()" />
+      <DialogContent keep-mounted :class="modalCard('fixed inset-0 m-auto h-fit')">
+        <DialogTitle class="text-base font-semibold">
+          New folder
+        </DialogTitle>
+        <Field>
+          <FieldLabel class="sr-only">
+            Folder name
+          </FieldLabel>
+          <Input
+            v-model="newFolderName"
+            placeholder="Folder name"
+            :class="input()"
+            @keydown.enter="handleMkdir"
+          />
+        </Field>
+        <div class="flex justify-end gap-2">
+          <DialogClose :class="button({ variant: 'secondary' })">
+            Cancel
+          </DialogClose>
+          <Button
+            :class="button({ variant: 'primary' })"
+            :disabled="!newFolderName.trim()"
+            @click="handleMkdir"
+          >
+            Create folder
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
 
-    <!-- Non-blocking hint while files are dragged over the frame. -->
-    <div v-if="dragging" class="pointer-events-none fixed inset-0 z-drawer-content flex items-center justify-center bg-base/80 backdrop-blur-sm">
-      <div class="flex flex-col items-center gap-2 rounded-xl border-2 border-active border-dashed px-10 py-8 text-lg color-active">
-        <span class="i-ph-cloud-arrow-up-duotone text-3xl" />
-        <span>Drop files to upload</span>
-      </div>
-    </div>
-
-    <OverlayModal v-model:open="mkdirOpen" title="New folder">
-      <FormTextInput v-model="newFolderName" placeholder="Folder name" @keydown.enter="handleMkdir" />
-      <template #footer>
-        <ActionButton @click="mkdirOpen = false">
-          Cancel
-        </ActionButton>
-        <ActionButton variant="primary" :disabled="!newFolderName.trim()" @click="handleMkdir">
-          Create
-        </ActionButton>
-      </template>
-    </OverlayModal>
-
-    <OverlayModal v-model:open="bulkDeleteOpen" title="Delete assets">
-      <p>Are you sure you want to delete {{ selectedPaths.size }} asset(s)?</p>
-      <template #footer>
-        <ActionButton @click="bulkDeleteOpen = false">
-          Cancel
-        </ActionButton>
-        <ActionButton class="text-error border-error/30!" @click="handleBulkDelete">
-          Delete
-        </ActionButton>
-      </template>
-    </OverlayModal>
+    <AlertDialog v-model:open="bulkDeleteOpen">
+      <AlertDialogBackdrop :class="modalBackdrop()" />
+      <AlertDialogContent keep-mounted :class="modalCard('fixed inset-0 m-auto h-fit')">
+        <AlertDialogTitle class="text-base font-semibold">
+          Delete assets
+        </AlertDialogTitle>
+        <AlertDialogDescription class="text-sm color-muted">
+          Are you sure you want to delete {{ selectedPaths.size }} asset(s)?
+        </AlertDialogDescription>
+        <div class="flex justify-end gap-2">
+          <AlertDialogClose :class="button({ variant: 'secondary' })">
+            Cancel
+          </AlertDialogClose>
+          <AlertDialogClose
+            value="confirm"
+            :data-agent-confirm="`Permanently deletes ${selectedPaths.size} selected asset(s) from the assets directory`"
+            :class="button({ variant: 'destructive' })"
+            @action="handleBulkDelete"
+          >
+            Delete permanently
+          </AlertDialogClose>
+        </div>
+      </AlertDialogContent>
+    </AlertDialog>
   </div>
 </template>

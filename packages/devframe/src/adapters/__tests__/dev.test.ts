@@ -1,5 +1,5 @@
 import type { DevframeNodeContext, DevframeRpcClientFunctions, DevframeRpcServerFunctions } from '../../types'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -525,6 +525,59 @@ describe('adapters/dev', () => {
     }
   })
 
+  it('forwards getStorageDir to persisted state paths', async ({ onTestFinished }) => {
+    const home = mkdtempSync(join(tmpdir(), 'devframe-home-'))
+    vi.stubEnv('HOME', home)
+    vi.stubEnv('USERPROFILE', home)
+    onTestFinished(() => {
+      vi.unstubAllEnvs()
+    })
+
+    const storageDir = mkdtempSync(join(tmpdir(), 'devframe-storage-'))
+    const scopes: string[] = []
+    const devframe = defineDevframe({
+      id: 'devframe-storage-option',
+      name: 'Storage Option',
+      version: '0.0.0',
+      packageName: 'devframe-test',
+      homepage: 'https://example.test',
+      description: 'Test devframe.',
+      setup: () => {},
+    })
+    const host = '127.0.0.1'
+    const port = await getPort({ port: 19412, host })
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const handle = await createDevServer(devframe, {
+      host,
+      port,
+      openBrowser: false,
+      getStorageDir: (scope) => {
+        scopes.push(scope)
+        return join(storageDir, scope)
+      },
+    })
+
+    try {
+      const client = connectWsClient(host, port)
+      await client.$call('anonymous:devframe:auth' as any, HANDSHAKE)
+      const code = getTempAuthCode()
+      const exchange = await client.$call('anonymous:devframe:auth:exchange' as any, { code, ua: 'test', origin: 'http://localhost' }) as { authToken: string | null }
+      expect(exchange.authToken).toBeTruthy()
+      client.$close()
+
+      const authFile = join(storageDir, 'global', 'auth.json')
+      await vi.waitFor(() => expect(existsSync(authFile)).toBe(true), { timeout: 2000 })
+      const { trusted } = JSON.parse(readFileSync(authFile, 'utf8'))
+      expect(Object.hasOwn(trusted, exchange.authToken!)).toBe(true)
+      expect(existsSync(join(home, `.${devframe.id}`))).toBe(false)
+      expect(scopes).toContain('global')
+    }
+    finally {
+      spy.mockRestore()
+      await handle.close()
+    }
+  })
+
   it('`--open` embeds the current OTP so the opened tab authenticates automatically', async () => {
     const devframe = defineDevframe({
       id: 'devframe-auth-open',
@@ -906,6 +959,40 @@ describe('adapters/dev', () => {
     }
     finally {
       blocker.close()
+    }
+  })
+
+  it('skips the instance registry when register is false', async () => {
+    const registryDir = mkdtempSync(join(tmpdir(), 'devframe-registry-off-'))
+    vi.stubEnv('DEVFRAME_INSTANCES_DIR', registryDir)
+    vi.stubEnv('DEVFRAME_DISABLE_INSTANCE_REGISTRY', '0')
+    try {
+      const devframe = defineDevframe({
+        id: 'devframe-test-no-register',
+        name: 'No Registry Test',
+        version: '0.0.0',
+        packageName: 'devframe-test',
+        homepage: 'https://example.test',
+        description: 'Test devframe.',
+        setup: () => {},
+      })
+      const server = await createDevServer(devframe, {
+        host: '127.0.0.1',
+        port: 0,
+        auth: false,
+        register: false,
+      })
+
+      try {
+        const { readDevframeInstances } = await import('../../node/instance-registry')
+        expect(readDevframeInstances({ instancesDir: registryDir })).toEqual([])
+      }
+      finally {
+        await server.close()
+      }
+    }
+    finally {
+      vi.unstubAllEnvs()
     }
   })
 

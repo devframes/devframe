@@ -36,7 +36,7 @@ test('leaves Enter to the input method while composing in the palette', async ({
   await page.keyboard.press('ControlOrMeta+k')
   const input = page.getByPlaceholder('Type a command...')
   await input.fill('Open Settings')
-  await expect(page.getByRole('button', { name: 'Open Settings', exact: true })).toBeVisible()
+  await expect(page.getByRole('option', { name: 'Open Settings', exact: true })).toBeVisible()
 
   const allowedDefault = await input.evaluate(el => el.dispatchEvent(new KeyboardEvent('keydown', {
     key: 'Enter',
@@ -104,14 +104,13 @@ for (const trusted of [false, true]) {
         await page.mouse.click(point.x, point.y)
         await expect(page.locator('body')).toHaveAttribute('data-selected', '~client-auth-notice')
 
-        const digit = (index: number) => page.getByRole('textbox', { name: `Digit ${index} of 6`, exact: true })
-        await digit(1).click()
-        await expect(digit(1)).toBeFocused()
+        const otp = page.getByRole('textbox', { name: 'Enter your one-time authorization code', exact: true })
+        await otp.click()
+        await expect(otp).toBeFocused()
         await page.keyboard.type('000000')
         await expect(page.getByText('That code didn\'t match.')).toBeVisible()
-        for (let i = 1; i <= 6; i++)
-          await expect(digit(i)).toHaveValue('')
-        await expect(digit(1)).toBeFocused()
+        await expect(otp).toHaveValue('')
+        await expect(otp).toBeFocused()
       })
     }
 
@@ -184,7 +183,7 @@ test('shares the idle collapse preference between float and edge modes', async (
   await expect(page.locator('#devframes-anchor')).not.toHaveClass(/devframes-minimized/)
 
   await settings.click()
-  await page.getByRole('button', { name: 'Edge', exact: true }).click()
+  await page.getByRole('radio', { name: 'Edge', exact: true }).click()
   const edge = page.locator('#devframes-edge-panel')
   await expect(edge).toBeVisible()
   await expect(autoCollapse).not.toBeChecked()
@@ -196,7 +195,7 @@ test('shares the idle collapse preference between float and edge modes', async (
 
   await settings.click()
   await autoCollapse.click()
-  await page.getByRole('button', { name: 'Float', exact: true }).click()
+  await page.getByRole('radio', { name: 'Float', exact: true }).click()
   await expect(autoCollapse).toBeChecked()
   await page.keyboard.press('Escape')
   await page.locator('#before').focus()

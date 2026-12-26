@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { AssetType } from '../connect'
+import { Toggle, ToggleGroup, ToggleIcon } from '@ui-sdk/vue/toggle'
+import { computed } from 'vue'
 import { TYPE_META } from '../utils/assetType'
 
 interface TypeFilterItem {
@@ -8,30 +10,44 @@ interface TypeFilterItem {
   checked: boolean
 }
 
-defineProps<{ items: TypeFilterItem[] }>()
+const props = defineProps<{ items: TypeFilterItem[] }>()
 const emit = defineEmits<{ toggle: [type: AssetType] }>()
+
+const pressedTypes = computed<AssetType[]>(() =>
+  props.items.filter(item => item.checked).map(item => item.type),
+)
+
+function onValueChange(next: string[]): void {
+  const prevSet = new Set<string>(pressedTypes.value)
+  const nextSet = new Set(next)
+  for (const { type } of props.items) {
+    if (prevSet.has(type) !== nextSet.has(type))
+      emit('toggle', type)
+  }
+}
 </script>
 
 <template>
-  <!--
-    Inline row of type-filter chips, one per asset type present. Modeled on
-    vitejs/devtools' DataSearchPanel: a selected chip reads normally, an
-    unselected one is greyed out. Always visible (no dropdown).
-  -->
-  <div v-if="items.length > 1" class="flex shrink-0 flex-wrap items-center gap-2 border-b border-base bg-secondary px-3 py-1.5">
-    <button
-      v-for="{ type, count, checked } in items"
+  <ToggleGroup
+    v-if="items.length > 1"
+    multiple
+    aria-label="Filter by asset type"
+    :value="pressedTypes"
+    class="flex shrink-0 flex-wrap items-center gap-2 border-b border-base bg-secondary px-3 py-1.5"
+    @value-change="onValueChange"
+  >
+    <Toggle
+      v-for="{ type, count } in items"
       :key="type"
-      type="button"
+      :value="type"
       :title="`${TYPE_META[type].label} (${count})`"
-      :aria-pressed="checked"
-      class="flex select-none items-center gap-1.5 rounded-md border border-base px-2 py-1 text-xs transition"
-      :class="checked ? 'bg-active' : 'op50 grayscale hover:op-100'"
-      @click="emit('toggle', type)"
+      class="flex cursor-pointer select-none items-center gap-1.5 rounded-md border border-base px-2 py-1 text-xs op50 grayscale outline-none transition hover:op100 focus-visible:ring-2 focus-visible:ring-primary-500/40 data-[pressed]:bg-active data-[pressed]:op100! data-[pressed]:grayscale-0!"
     >
-      <span :class="TYPE_META[type].icon" />
+      <ToggleIcon>
+        <span :class="TYPE_META[type].icon" aria-hidden="true" />
+      </ToggleIcon>
       <span>{{ TYPE_META[type].label }}</span>
       <span class="op-fade">{{ count }}</span>
-    </button>
-  </div>
+    </Toggle>
+  </ToggleGroup>
 </template>

@@ -1,8 +1,5 @@
-/* The inspector keeps its bespoke component CSS but sources every color/radius
-   from `@antfu/design`'s palette - the local token names below mirror the design
-   system's `bg-base` / `bg-secondary` / `color-*` / `border-base` semantics and
-   flip via the `.dark` class. Only the domain-specific JSON/RPC syntax palette is
-   defined per theme here. */
+/* Local tokens mirror `@antfu/design` semantics and flip via `.dark`, plus
+   the JSON/RPC syntax palette used by `JsonView` and function/command rows. */
 :root {
   --df-radius: 0.5rem;
   --df-bg: #fff;
@@ -73,20 +70,9 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-button {
-  font-family: inherit;
-  cursor: pointer;
-}
-
 code,
 .mono {
   font-family: var(--df-mono);
-}
-
-input,
-textarea {
-  font-family: inherit;
-  color: inherit;
 }
 
 .app {
@@ -96,10 +82,6 @@ textarea {
   overflow: hidden;
 }
 
-/* ---- header: the LayoutToolbar, LayoutTabs and ActionIconButton come from
-   `@antfu/design`; the connection indicator comes from `design/design.ts`. ---- */
-
-/* ---- body ---- */
 .app-body {
   flex: 1;
   overflow: hidden;
@@ -123,7 +105,6 @@ textarea {
   overflow: auto;
 }
 
-/* ---- toolbar / search ---- */
 .toolbar {
   display: flex;
   align-items: center;
@@ -155,15 +136,12 @@ textarea {
 
 .search input {
   flex: 1;
+  min-width: 0;
   border: none;
   outline: none;
   background: transparent;
   font-size: 12.5px;
-}
-
-.search svg {
-  color: var(--df-fg-faint);
-  flex-shrink: 0;
+  color: inherit;
 }
 
 .muted {
@@ -181,7 +159,6 @@ textarea {
   user-select: none;
 }
 
-/* ---- badges ---- */
 .badge {
   display: inline-block;
   padding: 1px 7px;
@@ -226,7 +203,6 @@ textarea {
   color: var(--df-danger);
 }
 
-/* ---- function list ---- */
 .fn-list {
   padding: 8px 14px 14px;
 }
@@ -239,7 +215,12 @@ textarea {
   display: flex;
   align-items: center;
   gap: 10px;
+  width: 100%;
   padding: 8px 6px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
   cursor: default;
 }
 
@@ -261,9 +242,6 @@ textarea {
   white-space: nowrap;
 }
 
-/* Colored namespace segments of a function name (split on `:` / `/`).
-   Namespace segments receive an inline hash color; the trailing leaf falls
-   back to the default foreground, and separators stay faint. */
 .fn-name .ns-seg {
   color: var(--df-fg);
 }
@@ -321,6 +299,7 @@ textarea.args {
   padding: 8px 10px;
   font-family: var(--df-mono);
   font-size: 12px;
+  color: inherit;
   outline: none;
 }
 
@@ -360,7 +339,6 @@ textarea.args:focus {
   font-style: italic;
 }
 
-/* ---- commands list ---- */
 .cmd-icon {
   flex-shrink: 0;
   color: var(--df-fg-dim);
@@ -401,7 +379,6 @@ textarea.args:focus {
   border-bottom: none;
 }
 
-/* ---- state view ---- */
 .split {
   display: flex;
   height: 100%;
@@ -447,14 +424,17 @@ textarea.args:focus {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
+  outline: none;
   transition: background 0.1s;
 }
 
-.key-item:hover {
+.key-item:hover,
+.key-item[data-highlighted] {
   background: var(--df-bg-active);
 }
 
-.key-item.active {
+.key-item[data-selected] {
   background: var(--df-bg-active);
   color: var(--df-accent);
   box-shadow: inset 2px 0 0 var(--df-accent);
@@ -486,7 +466,6 @@ textarea.args:focus {
   font-size: 11px;
 }
 
-/* ---- json tree ---- */
 .json {
   font-family: var(--df-mono);
   font-size: 12px;
@@ -501,6 +480,12 @@ textarea.args:focus {
 }
 
 .json-toggle {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
   user-select: none;
 }
@@ -572,7 +557,6 @@ textarea.args:focus {
   }
 }
 
-/* ---- agent view ---- */
 .cards {
   padding: 12px 14px;
   display: grid;
@@ -595,6 +579,17 @@ textarea.args:focus {
   flex-wrap: wrap;
 }
 
+.card-head-trigger {
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+}
+
 .card-title {
   font-weight: 600;
   font-size: 13px;
@@ -607,8 +602,6 @@ textarea.args:focus {
   word-break: break-all;
 }
 
-/* Shown only when the sanitized MCP wire name (`.id`, above) differs from
-   the tool's internal registration id - see `toAgentToolName`. */
 .card .id-note {
   font-family: var(--df-mono);
   font-size: 10px;
@@ -646,7 +639,6 @@ textarea.args:focus {
   font-style: italic;
 }
 
-/* ---- instances view ---- */
 .inst-url {
   display: inline-flex;
   align-items: center;

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DevframeViewBuiltin } from '@devframes/hub'
 import type { DocksContext } from '@devframes/hub/client'
+import { Tabs, TabsList, TabsPanel, TabsTab, TabsTabIcon } from '@ui-sdk/vue/tabs'
 import { computed, ref } from 'vue'
 import { t } from '../../i18n'
 import SettingsAdvanced from './SettingsAdvanced.vue'
@@ -38,50 +39,54 @@ const tabs = computed(() => [
 
 type TabId = (typeof tabs)['value'][number]['id']
 const activeTab = ref<TabId>('appearance')
+
+function onTabChange(value: string | null) {
+  if (value)
+    activeTab.value = value as TabId
+}
 </script>
 
 <template>
-  <div class="h-full w-full overflow-hidden flex flex-col">
-    <!-- Tab bar -->
-    <div class="flex items-center border-b border-base px-6 shrink-0">
-      <button
+  <Tabs
+    :value="activeTab"
+    class="h-full w-full overflow-hidden flex flex-col"
+    @value-change="onTabChange"
+  >
+    <TabsList
+      :aria-label="t('dock.settings')"
+      class="flex items-center border-b border-base px-6 shrink-0"
+    >
+      <TabsTab
         v-for="tab of tabs"
         :key="tab.id"
-        class="flex items-center gap-1.5 px-4 py-3 text-sm transition-colors relative"
-        :class="activeTab === tab.id
-          ? 'op100 text-primary'
-          : 'op50 hover:op80'"
-        @click="activeTab = tab.id"
+        :value="tab.id"
+        class="flex items-center gap-1.5 px-4 py-3 text-sm transition-colors relative cursor-pointer outline-none op50 hover:op80 focus-visible:ring-2 focus-visible:ring-primary-500/40 data-[selected]:op100 data-[selected]:text-primary"
       >
-        <div :class="tab.icon" class="w-4 h-4" />
+        <TabsTabIcon :class="tab.icon" class="w-4 h-4" />
         {{ tab.label }}
-        <div
+        <span
           v-if="activeTab === tab.id"
+          aria-hidden="true"
           class="absolute bottom-0 left-2 right-2 h-0.5 bg-primary rounded-full"
         />
-      </button>
-    </div>
+      </TabsTab>
+    </TabsList>
 
-    <!-- Tab content -->
     <div class="flex-1 overflow-auto p8" style="scrollbar-gutter: stable;">
       <div class="max-w-200 mx-auto">
-        <SettingsAppearance
-          v-if="activeTab === 'appearance'"
-          :context="context"
-        />
-        <SettingsShortcuts
-          v-if="activeTab === 'shortcuts'"
-          :context="context"
-        />
-        <SettingsDocks
-          v-if="activeTab === 'docks'"
-          :context="context"
-        />
-        <SettingsAdvanced
-          v-if="activeTab === 'advanced'"
-          :context="context"
-        />
+        <TabsPanel value="appearance" class="outline-none">
+          <SettingsAppearance :context="context" />
+        </TabsPanel>
+        <TabsPanel value="docks" class="outline-none">
+          <SettingsDocks :context="context" />
+        </TabsPanel>
+        <TabsPanel value="shortcuts" class="outline-none">
+          <SettingsShortcuts :context="context" />
+        </TabsPanel>
+        <TabsPanel value="advanced" class="outline-none">
+          <SettingsAdvanced :context="context" />
+        </TabsPanel>
       </div>
     </div>
-  </div>
+  </Tabs>
 </template>

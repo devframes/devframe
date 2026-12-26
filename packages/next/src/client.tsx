@@ -4,10 +4,11 @@ import type { ConnectionMeta } from 'devframe'
 import type { DevframeConnectionStatus, DevframeRpcClient } from 'devframe/client'
 import type { ReactNode } from 'react'
 import { connectDevframe } from 'devframe/client'
+import { DEVFRAME_EVENTS } from 'devframe/constants'
 import { createContext, useContext, useEffect, useState } from 'react'
 
 export interface DevframeRpcState {
-  /** The connected client, or `null` while the initial connect is in flight. */
+  /** The connected client, or `null` while connecting. */
   rpc: DevframeRpcClient | null
   /** Live connection status, `'connecting'` until the client resolves. */
   status: DevframeConnectionStatus
@@ -57,48 +58,63 @@ export function RpcProvider({
   baseURL = './',
   connectionMeta,
 }: RpcProviderProps): ReactNode {
-  const [state, setState] = useState<DevframeRpcState>(INITIAL)
+  const [connection, setConnection] = useState({ baseURL, state: INITIAL })
+
+  if (connection.baseURL !== baseURL)
+    setConnection({ baseURL, state: INITIAL })
 
   useEffect(() => {
     let active = true
-    let client: DevframeRpcClient | undefined
-    const sync = (): void => {
-      if (active && client)
-        setState({ rpc: client, status: client.status, error: client.connectionError })
+    const cleanup: Array<() => void> = []
+
+    // The previous connection can still emit events before its effect cleanup.
+    const publish = (state: DevframeRpcState): void => {
+      setConnection(current => current.baseURL === baseURL
+        ? { baseURL, state }
+        : current)
     }
 
-    const offs: Array<() => void> = []
     void connectDevframe({ baseURL, connectionMeta }).then(
-      (c) => {
-        if (!active)
+      (client) => {
+        if (!active) {
+          client.close?.()
           return
-        client = c
+        }
+
+        const sync = (): void => {
+          if (active)
+            publish({ rpc: client, status: client.status, error: client.connectionError })
+        }
         sync()
-        offs.push(c.events.on('connection:status', sync))
-        offs.push(c.events.on('connection:error', sync))
+        cleanup.push(client.events.on(DEVFRAME_EVENTS.client.connectionStatus, sync))
+        cleanup.push(client.events.on(DEVFRAME_EVENTS.client.connectionError, sync))
+        // Activity preserves state when it hides the provider and stops its effects.
+        cleanup.push(() => publish(INITIAL))
+        cleanup.push(() => client.close?.())
       },
       (err: unknown) => {
         if (active) {
-          setState({
+          publish({
             rpc: null,
             status: 'error',
             error: err instanceof Error
               ? err
               : new Error(String(err)),
           })
+          cleanup.push(() => publish(INITIAL))
         }
       },
     )
 
     return () => {
       active = false
-      for (const off of offs)
-        off()
+      for (const dispose of cleanup)
+        dispose()
     }
     // `connectionMeta` is a plain descriptor; re-connect only when the base changes.
   }, [baseURL])
 
-  return <RpcContext.Provider value={state}>{children}</RpcContext.Provider>
+  return <RpcContext.Provider value={connection.state}>{children}</RpcContext.Provider>
 }
 
 function useDevframeState(): DevframeRpcState {

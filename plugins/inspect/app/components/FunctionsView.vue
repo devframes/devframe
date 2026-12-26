@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { InvokeResult, RpcFunctionInfo } from '../connect'
+import { Input, InputClear, InputGroup } from '@ui-sdk/vue/input'
+import { Toolbar, ToolbarInput } from '@ui-sdk/vue/toolbar'
 import { computed, reactive, ref } from 'vue'
 import FunctionRow from './FunctionRow.vue'
 
@@ -58,16 +60,30 @@ function updateArgs(name: string, value: string): void {
 
 <template>
   <div class="pane">
-    <div class="toolbar">
-      <label class="search">
-        <div class="i-ph-magnifying-glass-duotone" />
-        <input v-model="search" placeholder="Filter functions by name…" spellcheck="false">
-      </label>
+    <Toolbar aria-label="Functions filter" class="toolbar">
+      <InputGroup class="search">
+        <span class="i-ph-magnifying-glass-duotone op-fade shrink-0" aria-hidden="true" />
+        <ToolbarInput>
+          <template #render="{ props: inputProps }">
+            <Input
+              v-bind="inputProps"
+              v-model="search"
+              type="search"
+              aria-label="Filter functions"
+              placeholder="Filter functions by name…"
+              spellcheck="false"
+            />
+          </template>
+        </ToolbarInput>
+        <InputClear aria-label="Clear function filter" class="shrink-0 cursor-pointer rounded p-0.5 op-fade hover:bg-active hover:op100">
+          <span class="i-ph-x block text-xs" aria-hidden="true" />
+        </InputClear>
+      </InputGroup>
       <span class="muted">{{ (functions ?? []).length }} functions</span>
       <span v-for="(count, type) in typeStats" :key="type" class="muted">
         <span class="badge" :class="type">{{ type }}</span> {{ count }}
       </span>
-    </div>
+    </Toolbar>
 
     <div v-if="!functions" class="center">
       Loading functions…

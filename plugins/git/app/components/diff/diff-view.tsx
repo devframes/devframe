@@ -2,8 +2,12 @@
 
 import type { FileStatusCode } from '@devframes/service-git'
 import type { DiffChangeType, DiffFileChange } from './parse-patch'
-import { useMemo, useState } from 'react'
-import { cn } from '../../lib/utils'
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from '@ui-sdk/react/collapsible'
+import { useMemo } from 'react'
 import { Badge } from '../ui/badge'
 import { FileIcon } from '../ui/file-icon'
 import { Icon } from '../ui/icon'
@@ -14,25 +18,16 @@ import { buildFileModel } from './build-model'
 import { DiffFile } from './diff-file'
 import { parseUnifiedPatch } from './parse-patch'
 
-/** How the changed files are laid out. */
 type DiffLayout = 'flat' | 'collapsible'
 
 export interface DiffPatchViewProps {
-  /** Raw unified/git patch text; `null` while unavailable. */
   patch: string | null
   loading: boolean
-  /** True when the patch was clipped server-side (a size cap). */
   truncated: boolean
-  /** Set `false` to render inline when a scrolling parent already wraps it. */
   scroll?: boolean
-  /**
-   * `flat` lists every file's diff; `collapsible` puts each behind a disclosure
-   * header (a scannable list that expands on demand). Defaults to `flat`.
-   */
   layout?: DiffLayout
 }
 
-/** Map a parsed file's change type to a git status code (for the status mark). */
 function changeTypeStatus(type: DiffChangeType): FileStatusCode {
   switch (type) {
     case 'new':
@@ -47,28 +42,19 @@ function changeTypeStatus(type: DiffChangeType): FileStatusCode {
   }
 }
 
-/**
- * A single file's diff behind a clickable disclosure header (filename, change
- * icon and +/- counts). The diff body mounts only while expanded, so a
- * many-file commit stays a scannable list (and does no highlight work) until
- * you open a file.
- */
 function DiffFileSection({ file, defaultOpen }: { file: DiffFileChange, defaultOpen: boolean }) {
-  const [open, setOpen] = useState(defaultOpen)
   const model = useMemo(() => buildFileModel(file), [file])
   const label = file.prevName
     ? `${file.prevName} → ${file.name}`
     : file.name
 
   return (
-    <div>
-      <button
-        type="button"
-        onClick={() => setOpen(value => !value)}
-        aria-expanded={open}
-        className="hover:bg-active bg-secondary flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left font-mono text-xs transition-colors"
+    <Collapsible defaultOpen={defaultOpen}>
+      <CollapsibleTrigger
+        aria-label={`Toggle diff for ${label}`}
+        className="group hover:bg-active bg-secondary flex w-full cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-left font-mono text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
       >
-        <Icon name="i-ph-caret-right" className={cn('color-faint size-3 transition-transform', open && 'rotate-90')} />
+        <Icon name="i-ph-caret-right" className="color-faint size-3 transition-transform group-data-[open]:rotate-90" />
         <StatusMark code={changeTypeStatus(file.type)} />
         <FileIcon path={file.name} className="size-3.5" />
         <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>
@@ -83,13 +69,14 @@ function DiffFileSection({ file, defaultOpen }: { file: DiffFileChange, defaultO
           : file.type.startsWith('rename')
             ? <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">renamed</Badge>
             : <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">bin</Badge>}
-      </button>
-      {open && <DiffFile model={model} />}
-    </div>
+      </CollapsibleTrigger>
+      <CollapsiblePanel>
+        <DiffFile model={model} />
+      </CollapsiblePanel>
+    </Collapsible>
   )
 }
 
-/** A file's diff rendered inline (flat layout), with its filename header. */
 function DiffFileBlock({ file }: { file: DiffFileChange }) {
   const model = useMemo(() => buildFileModel(file), [file])
   const label = file.prevName
@@ -112,13 +99,6 @@ function DiffFileBlock({ file }: { file: DiffFileChange }) {
   )
 }
 
-/**
- * Render a unified git patch with in-house diff rendering: the patch is parsed
- * client-side and each file's changed lines are syntax-highlighted through the
- * shared `@devframes/service-shiki` service (with intra-line word emphasis), so
- * the client ships no highlighter of its own. Set `scroll={false}` to render
- * inline; use `layout="collapsible"` for an expandable per-file list.
- */
 export function DiffPatchView({ patch, loading, truncated, scroll = true, layout = 'flat' }: DiffPatchViewProps) {
   const files = useMemo(() => (patch
     ? parseUnifiedPatch(patch)

@@ -1,5 +1,6 @@
 import type { Decorator, Preview } from '@storybook/react-vite'
 import { useEffect } from 'react'
+import '@ui-sdk/core/layer.css'
 import 'virtual:uno.css'
 import '@antfu/design/styles.css'
 

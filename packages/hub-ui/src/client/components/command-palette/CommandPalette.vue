@@ -2,8 +2,21 @@
 import type { DevframeClientCommand } from '@devframes/hub'
 import type { DocksContext } from '@devframes/hub/client'
 import type { PaletteCrumb, PaletteFlatItem } from '../../state/palette'
-import Fuse from 'fuse.js'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { Button } from '@ui-sdk/vue/button'
+import {
+  Command,
+  CommandEmpty,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@ui-sdk/vue/command'
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogContent,
+  DialogTitle,
+} from '@ui-sdk/vue/dialog'
+import { computed, ref, watch } from 'vue'
 import { t, tAround } from '../../i18n'
 import { flattenPaletteCommands, paletteActionKeepsOpen, paletteScopeTrail, paletteTrailScopeId, reconcilePaletteTrail, resolvePaletteSelection } from '../../state/palette'
 import BrandWordmark from '../icons/BrandWordmark.vue'
@@ -21,19 +34,14 @@ const show = computed({
 })
 
 const search = ref('')
-const selectedIndex = ref(0)
-const searchInput = useTemplateRef<HTMLInputElement>('searchInput')
-const listContainer = useTemplateRef<HTMLElement>('listContainer')
-const visible = ref(false)
-
-// Breadcrumb stack for sub-command drill-down
 const breadcrumb = ref<PaletteCrumb[]>([])
+const dynamicItems = ref<DevframeClientCommand[] | undefined>()
+const loadingId = ref<string | null>(null)
 
 const flattenedItems = computed<PaletteFlatItem[]>(
   () => flattenPaletteCommands(commandsCtx.value.paletteCommands),
 )
 
-// Current items: either drilled-down sub-items or root items
 const currentFlatItems = computed<PaletteFlatItem[]>(() => {
   if (breadcrumb.value.length > 0) {
     const current = breadcrumb.value.at(-1)!
@@ -42,8 +50,6 @@ const currentFlatItems = computed<PaletteFlatItem[]>(() => {
   return flattenedItems.value
 })
 
-// Dynamic sub-items from action() return
-const dynamicItems = ref<DevframeClientCommand[] | undefined>()
 const activeItems = computed<PaletteFlatItem[]>(() => {
   if (dynamicItems.value) {
     return dynamicItems.value.map(entry => ({ entry, searchTitle: entry.title }))
@@ -51,26 +57,15 @@ const activeItems = computed<PaletteFlatItem[]>(() => {
   return currentFlatItems.value
 })
 
-const fuse = computed(() => new Fuse(activeItems.value, {
-  keys: ['searchTitle', 'entry.description', 'entry.id'],
-  distance: 50,
-  threshold: 0.4,
-}))
+function itemKeywords(item: PaletteFlatItem): string[] {
+  const keywords = [item.searchTitle, item.entry.id]
+  if (item.entry.description)
+    keywords.push(item.entry.description)
+  return keywords
+}
 
-const filtered = computed(() => {
-  if (!search.value)
-    return activeItems.value
-  return fuse.value.search(search.value).map(i => i.item)
-})
-
-watch(search, () => {
-  selectedIndex.value = 0
-})
-
-/** Show the rows at `scopeId`'s level, from a fresh search. */
 function showScope(scopeId: string | null) {
   search.value = ''
-  selectedIndex.value = 0
   dynamicItems.value = undefined
   const next = paletteScopeTrail(commandsCtx.value.paletteCommands, scopeId)
   breadcrumb.value = next
@@ -81,14 +76,11 @@ function showScope(scopeId: string | null) {
 watch(show, (v) => {
   if (v) {
     showScope(commandsCtx.value.paletteScopeId)
-    // Trigger enter animation
-    requestAnimationFrame(() => {
-      visible.value = true
-    })
-    nextTick(() => searchInput.value?.focus())
   }
   else {
-    visible.value = false
+    search.value = ''
+    breadcrumb.value = []
+    dynamicItems.value = undefined
     // Every close path funnels through `show`: Escape, the backdrop, running a
     // command, and a bare `paletteOpen` toggle, so the scope is dropped here
     // once rather than in each of them. A later Mod+K then opens at the root
@@ -115,34 +107,14 @@ watch(() => commandsCtx.value.paletteCommands, (commands) => {
   const scopeWasActive = scopeId != null && breadcrumb.value.some(crumb => crumb.id === scopeId)
   const next = reconcilePaletteTrail(commands, breadcrumb.value, scopeId)
   breadcrumb.value = next
-  selectedIndex.value = Math.min(selectedIndex.value, Math.max(filtered.value.length - 1, 0))
   if (scopeWasActive && scopeId != null && !next.some(crumb => crumb.id === scopeId))
     commandsCtx.value.paletteScopeId = null
 })
 
-function moveSelected(delta: number) {
-  const len = filtered.value.length
-  if (len === 0)
-    return
-  selectedIndex.value = ((selectedIndex.value + delta) + len) % len
-  scrollToItem()
-}
-
-function scrollToItem() {
-  const item = filtered.value[selectedIndex.value]
-  if (!item)
-    return
-  const root = listContainer.value?.getRootNode() as ShadowRoot | Document | undefined
-  const el = root?.getElementById(`cmd-${item.entry.id}`)
-  el?.scrollIntoView({ block: 'nearest' })
-}
-
-const loadingId = ref<string | null>(null)
-
-async function enterItem(flatItem: PaletteFlatItem) {
-  // The row may have been rendered just before the command tree changed. Look
-  // it up again so a removed entry no-ops and a replacement runs its new action.
-  const entry = activeItems.value.find(item => item.entry.id === flatItem.entry.id)?.entry
+async function onAction(commandId: string) {
+  // Look the entry up again from live state so a removed row no-ops and a
+  // replacement runs its latest action.
+  const entry = activeItems.value.find(item => item.entry.id === commandId)?.entry
   if (!entry)
     return
 
@@ -153,15 +125,12 @@ async function enterItem(flatItem: PaletteFlatItem) {
     return
   }
 
-  // Client command with action
   if (entry.source === 'client' && entry.action) {
     try {
       const result = await entry.action()
       if (Array.isArray(result)) {
-        // Dynamic sub-items
         dynamicItems.value = result
         search.value = ''
-        selectedIndex.value = 0
         return
       }
     }
@@ -170,11 +139,10 @@ async function enterItem(flatItem: PaletteFlatItem) {
     }
     if (paletteActionKeepsOpen(entry, props.context.docks.entries, commandsCtx.value.paletteOpen, commandsCtx.value.paletteScopeId))
       return
-    close()
+    show.value = false
     return
   }
 
-  // Server command
   if (entry.source === 'server') {
     loadingId.value = entry.id
     try {
@@ -186,89 +154,46 @@ async function enterItem(flatItem: PaletteFlatItem) {
     finally {
       loadingId.value = null
     }
-    close()
+    show.value = false
     return
   }
 
-  // Fallback: close
-  close()
-}
-
-function close() {
-  visible.value = false
-  // Wait for leave animation
-  setTimeout(() => {
-    show.value = false
-    search.value = ''
-    breadcrumb.value = []
-    dynamicItems.value = undefined
-  }, 150)
+  show.value = false
 }
 
 function goBack() {
   if (dynamicItems.value) {
     dynamicItems.value = undefined
     search.value = ''
-    selectedIndex.value = 0
     return
   }
   if (breadcrumb.value.length > 0) {
     breadcrumb.value.pop()
     commandsCtx.value.paletteScopeId = paletteTrailScopeId(breadcrumb.value)
     search.value = ''
-    selectedIndex.value = 0
     return
   }
-  close()
+  show.value = false
 }
 
-/** Jump to the level the crumb at `index` sits above. */
 function goToCrumb(index: number) {
   breadcrumb.value.splice(index)
   commandsCtx.value.paletteScopeId = paletteTrailScopeId(breadcrumb.value)
   search.value = ''
-  selectedIndex.value = 0
 }
 
-function onKeyDown(e: KeyboardEvent) {
+function onInputKeyDown(e: KeyboardEvent) {
   if (e.isComposing)
     return
   if (e.key === 'Backspace' && !search.value && (breadcrumb.value.length > 0 || dynamicItems.value)) {
     e.preventDefault()
     goBack()
-  }
-}
-
-function onGlobalKeyDown(e: KeyboardEvent) {
-  if (!show.value || e.isComposing)
     return
-
-  switch (e.key) {
-    case 'ArrowDown':
-    case 'ArrowUp':
-      e.preventDefault()
-      moveSelected(e.key === 'ArrowDown'
-        ? 1
-        : -1)
-      break
-
-    case 'Enter': {
-      const item = filtered.value[selectedIndex.value]
-      if (item) {
-        e.preventDefault()
-        enterItem(item)
-      }
-      break
-    }
-
-    case 'Escape': {
-      e.preventDefault()
-      if (breadcrumb.value.length > 0 || dynamicItems.value)
-        goBack()
-      else
-        close()
-      break
-    }
+  }
+  if (e.key === 'Escape' && (breadcrumb.value.length > 0 || dynamicItems.value)) {
+    e.preventDefault()
+    e.stopPropagation()
+    goBack()
   }
 }
 
@@ -278,93 +203,90 @@ function getKeybindings(id: string) {
 </script>
 
 <template>
-  <div
-    v-if="show"
-    class="devframes-command-palette fixed inset-0 z-command-palette"
-    @keydown="onGlobalKeyDown"
-  >
-    <!-- Backdrop -->
-    <div
-      class="absolute inset-0 bg-white/50 dark:bg-black/30 transition-opacity duration-150 "
-      :class="visible ? 'opacity-100 backdrop-blur-1' : 'opacity-0 backdrop-blur-0'"
-      @click="close"
+  <Dialog v-model:open="show" modal="trap-focus">
+    <DialogBackdrop
+      class="devframes-command-palette fixed inset-0 z-command-palette bg-white/50 dark:bg-black/30 backdrop-blur-1 transition-opacity duration-150 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0"
     />
-    <!-- Dialog -->
-    <div class="absolute inset-0 flex items-start justify-center relative pt-[20vh] pointer-events-none">
-      <div
-        class="flex flex-col transition-all duration-150"
-        :class="visible ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-98 -translate-y-2'"
+    <DialogContent
+      initial-focus="[data-slot='command-input']"
+      class="devframes-command-palette fixed left-1/2 top-[20vh] -translate-x-1/2 z-command-palette w-[calc(100vw-2rem)] max-w-lg outline-none transition-[opacity,transform] duration-150 data-[starting-style]:opacity-0 data-[starting-style]:scale-98 data-[starting-style]:-translate-y-2 data-[ending-style]:opacity-0 data-[ending-style]:scale-98 data-[ending-style]:-translate-y-2"
+    >
+      <DialogTitle class="sr-only">
+        {{ t('command.togglePalette') }}
+      </DialogTitle>
+      <BrandWordmark class="absolute top--32px left-5px pointer-events-none" />
+      <Command
+        v-model:query="search"
+        class="w-full bg-glass:80 color-base border border-base rounded-lg shadow-xl of-hidden flex flex-col max-h-[60vh]"
+        @action="onAction"
       >
-        <BrandWordmark class="absolute top--32px left-5px pointer-events-none" />
-        <div
-          class="w-full w-lg bg-glass:80 color-base border border-base rounded-lg shadow-xl pointer-events-auto of-hidden flex flex-col max-h-[60vh]"
-        >
-          <!-- Header -->
-          <header class="border-b border-base flex items-center px-3">
-            <!-- Breadcrumb -->
-            <template v-if="breadcrumb.length > 0">
-              <button
-                v-for="(crumb, i) in breadcrumb"
-                :key="i"
-                class="text-xs op60 hover:op80 mr-1 flex items-center gap-0.5"
-                @click="goToCrumb(i)"
-              >
-                {{ crumb.title }}
-                <span class="op40">&rsaquo;</span>
-              </button>
-            </template>
-            <input
-              ref="searchInput"
-              v-model="search"
-              class="flex-1 bg-transparent py-3 outline-none text-sm color-base"
-              :placeholder="t('palette.placeholder')"
-              @keydown="onKeyDown"
+        <header class="border-b border-base flex items-center px-3">
+          <template v-if="breadcrumb.length > 0">
+            <Button
+              v-for="(crumb, i) in breadcrumb"
+              :key="crumb.id"
+              class="text-xs op60 hover:op80 mr-1 flex items-center gap-0.5 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 rounded"
+              @click="goToCrumb(i)"
             >
-          </header>
+              {{ crumb.title }}
+              <span class="op40" aria-hidden="true">&rsaquo;</span>
+            </Button>
+          </template>
+          <CommandInput
+            :aria-label="t('palette.placeholder')"
+            :placeholder="t('palette.placeholder')"
+            class="flex-1 bg-transparent py-3 outline-none text-sm color-base"
+            @keydown.capture="onInputKeyDown"
+          />
+        </header>
 
-          <!-- Items -->
-          <div ref="listContainer" class="flex-1 of-y-auto p-1.5">
+        <CommandEmpty class="hidden data-[empty]:flex py-8 flex-col items-center justify-center gap-2 op50 text-sm">
+          <span class="i-ph-magnifying-glass-duotone w-6 h-6" aria-hidden="true" />
+          <div v-if="search">
+            {{ noResults[0] }}<strong class="text-primary op100">{{ search }}</strong>{{ noResults[1] }}
+          </div>
+          <div v-else>
+            {{ t('palette.empty') }}
+          </div>
+        </CommandEmpty>
+
+        <CommandList class="flex-1 of-y-auto p-1.5">
+          <CommandItem
+            v-for="item of activeItems"
+            :id="`cmd-${item.entry.id}`"
+            :key="item.entry.id"
+            v-slot="{ state }"
+            :value="item.entry.id"
+            :label="item.entry.title"
+            :keywords="itemKeywords(item)"
+            class="w-full text-left cursor-pointer outline-none"
+          >
             <CommandPaletteItem
-              v-for="(item, idx) of filtered"
-              :key="item.entry.id"
               :entry="item.entry"
               :parent-title="item.parentTitle"
               :show-parent-title="!breadcrumb.length"
-              :selected="selectedIndex === idx"
+              :selected="state.highlighted"
               :loading="loadingId === item.entry.id"
               :keybindings="getKeybindings(item.entry.id)"
-              @select="selectedIndex = idx"
-              @activate="enterItem(item)"
             />
+          </CommandItem>
+        </CommandList>
 
-            <div v-if="!filtered.length" class="py-8 flex flex-col items-center justify-center gap-2 op50 text-sm">
-              <div class="i-ph-magnifying-glass-duotone w-6 h-6" />
-              <div v-if="search">
-                {{ noResults[0] }}<strong class="text-primary op100">{{ search }}</strong>{{ noResults[1] }}
-              </div>
-              <div v-else>
-                {{ t('palette.empty') }}
-              </div>
-            </div>
+        <footer class="border-t border-base flex items-center justify-between gap-4 px-3 py-1.5 text-[10px] op50">
+          <div class="flex items-center gap-1.5">
+            <kbd class="px-1 py-0.5 rounded border border-base bg-base font-mono">&darr;&uarr;</kbd>
+            <span>{{ t('palette.navigate') }}</span>
           </div>
-
-          <!-- Footer -->
-          <footer class="border-t border-base flex items-center justify-between gap-4 px-3 py-1.5 text-[10px] op50">
-            <div class="flex items-center gap-1.5">
-              <kbd class="px-1 py-0.5 rounded border border-base bg-base font-mono">&darr;&uarr;</kbd>
-              <span>{{ t('palette.navigate') }}</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <kbd class="px-1 py-0.5 rounded border border-base bg-base font-mono">esc</kbd>
-              <span>{{ breadcrumb.length > 0 || dynamicItems ? t('palette.back') : t('palette.close') }}</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <kbd class="px-1 py-0.5 rounded border border-base bg-base font-mono">&crarr;</kbd>
-              <span>{{ t('palette.select') }}</span>
-            </div>
-          </footer>
-        </div>
-      </div>
-    </div>
-  </div>
+          <div class="flex items-center gap-1.5">
+            <kbd class="px-1 py-0.5 rounded border border-base bg-base font-mono">esc</kbd>
+            <span>{{ breadcrumb.length > 0 || dynamicItems ? t('palette.back') : t('palette.close') }}</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <kbd class="px-1 py-0.5 rounded border border-base bg-base font-mono">&crarr;</kbd>
+            <span>{{ t('palette.select') }}</span>
+          </div>
+        </footer>
+      </Command>
+    </DialogContent>
+  </Dialog>
 </template>

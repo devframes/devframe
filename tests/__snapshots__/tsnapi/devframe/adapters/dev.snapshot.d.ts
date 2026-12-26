@@ -23,6 +23,8 @@ export interface CreateDevServerOptions {
     port: number;
     app: H3;
   }) => void | Promise<void>;
+  getStorageDir?: (_: DevframeStorageScope) => string;
+  register?: boolean | Partial<DevframeInstanceRecord>;
   force?: boolean;
 }
 export interface ResolveDevServerPortOptions {

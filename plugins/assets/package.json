@@ -1,7 +1,7 @@
 {
   "name": "@devframes/plugin-assets",
   "type": "module",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Devframe plugin for browsing, previewing, uploading, and managing static assets in a directory.",
   "author": "Anthony Fu <anthonyfu117@hotmail.com>",
   "license": "MIT",
@@ -82,17 +82,17 @@
     "@storybook/addon-docs": "catalog:storybook",
     "@storybook/vue3-vite": "catalog:storybook",
     "@types/node": "catalog:types",
+    "@ui-sdk/core": "catalog:frontend",
+    "@ui-sdk/vue": "catalog:frontend",
     "@vitejs/plugin-vue": "catalog:build",
     "colorjs.io": "catalog:frontend",
     "devframe": "workspace:*",
     "h3": "catalog:deps",
-    "reka-ui": "catalog:frontend",
     "storybook": "catalog:storybook",
     "tsdown": "catalog:build",
     "unocss": "catalog:frontend",
     "vite": "catalog:build",
     "vitest": "catalog:testing",
-    "vue": "catalog:frontend",
-    "vue-afloat": "catalog:frontend"
+    "vue": "catalog:frontend"
   }
 }

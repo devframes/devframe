@@ -2,6 +2,7 @@
 
 import type { GitStatus, StatusFileEntry } from '@devframes/service-git'
 import type { ReactNode } from 'react'
+import { Button as UiButton } from '@ui-sdk/react/button'
 import { cn } from '../../lib/utils'
 import { Badge } from '../ui/badge'
 import { Button, IconButton } from '../ui/button'
@@ -19,16 +20,13 @@ export interface StatusPanelViewProps {
   canWrite: boolean
   message: string
   note: string | null
-  /** `${staged}:${path}` of the file whose diff is shown, or `null`. */
   selectedKey?: string | null
   onRefresh: () => void | Promise<void>
   onStage: (paths: string[]) => void | Promise<void>
   onUnstage: (paths: string[]) => void | Promise<void>
   onCommit: () => void | Promise<void>
   onMessageChange: (value: string) => void
-  /** Reveal a file's diff. `staged` picks the index-vs-HEAD diff. */
   onSelectFile?: (path: string, staged: boolean) => void
-  /** The selected file's diff viewer, rendered below the file list. */
   patchSlot?: ReactNode
 }
 
@@ -46,6 +44,7 @@ function FileRow({ entry, staged, selected, action, onSelect }: {
   const label = entry.from
     ? `${entry.from} → ${entry.path}`
     : entry.path
+  const scope = staged ? 'staged' : 'working'
   return (
     <li
       className={cn(
@@ -53,15 +52,15 @@ function FileRow({ entry, staged, selected, action, onSelect }: {
         selected ? 'bg-active' : 'hover:bg-active',
       )}
     >
-      <button
-        type="button"
+      <UiButton
+        aria-label={`View ${scope} diff for ${entry.path}`}
         onClick={() => onSelect?.(entry.path, staged)}
-        className="flex min-w-0 flex-1 items-center gap-1.5 py-0.5 pl-1 text-left text-xs outline-none"
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 py-0.5 pl-1 text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
       >
         <StatusMark code={entry.status} />
         <FileIcon path={entry.path} className="size-4" />
         <span className="min-w-0 flex-1 truncate font-mono" title={label}>{label}</span>
-      </button>
+      </UiButton>
       {action}
     </li>
   )
@@ -166,7 +165,17 @@ export function StatusPanelView(props: StatusPanelViewProps) {
                 title="Staged"
                 count={data.staged.length}
                 headerAction={canWrite && data.staged.length > 0
-                  ? <Button variant="ghost" size="sm" disabled={busy} onClick={() => onUnstage(data.staged.map(f => f.path))}>Unstage all</Button>
+                  ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        aria-label="Unstage all staged files"
+                        onClick={() => onUnstage(data.staged.map(f => f.path))}
+                      >
+                        Unstage all
+                      </Button>
+                    )
                   : undefined}
               >
                 {data.staged.map(entry => (
@@ -187,7 +196,17 @@ export function StatusPanelView(props: StatusPanelViewProps) {
                 title="Unstaged"
                 count={data.unstaged.length}
                 headerAction={canWrite && data.unstaged.length > 0
-                  ? <Button variant="ghost" size="sm" disabled={busy} onClick={() => onStage(data.unstaged.map(f => f.path))}>Stage all</Button>
+                  ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        aria-label="Stage all unstaged files"
+                        onClick={() => onStage(data.unstaged.map(f => f.path))}
+                      >
+                        Stage all
+                      </Button>
+                    )
                   : undefined}
               >
                 {data.unstaged.map(entry => (
@@ -208,7 +227,17 @@ export function StatusPanelView(props: StatusPanelViewProps) {
                 title="Untracked"
                 count={data.untracked.length}
                 headerAction={canWrite && data.untracked.length > 0
-                  ? <Button variant="ghost" size="sm" disabled={busy} onClick={() => onStage(data.untracked)}>Stage all</Button>
+                  ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        aria-label="Stage all untracked files"
+                        onClick={() => onStage(data.untracked)}
+                      >
+                        Stage all
+                      </Button>
+                    )
                   : undefined}
               >
                 {data.untracked.map(path => (
@@ -219,7 +248,7 @@ export function StatusPanelView(props: StatusPanelViewProps) {
                     selected={selectedKey === fileKey(path, false)}
                     onSelect={onSelectFile}
                     action={canWrite
-                      ? stageBtn([path], `Stage ${path}`)
+                      ? stageBtn([path], `Stage untracked ${path}`)
                       : undefined}
                   />
                 ))}
@@ -237,14 +266,22 @@ export function StatusPanelView(props: StatusPanelViewProps) {
             <div className="shrink-0 space-y-2 border-t pt-3">
               <Textarea
                 value={message}
-                onChange={e => onMessageChange(e.target.value)}
+                onValueChange={onMessageChange}
                 placeholder="Commit message"
                 rows={2}
                 disabled={busy}
                 aria-label="Commit message"
               />
               {note && <p className="text-error text-xs">{note}</p>}
-              <Button size="sm" className="tabular-nums" onClick={onCommit} disabled={busy || message.trim().length === 0}>
+              <Button
+                size="sm"
+                className="tabular-nums"
+                data-agent-confirm={`Create a git commit with ${data.staged.length} staged file${data.staged.length === 1
+                  ? ''
+                  : 's'}`}
+                onClick={onCommit}
+                disabled={busy || message.trim().length === 0}
+              >
                 {`Commit ${data.staged.length} file${data.staged.length === 1
                   ? ''
                   : 's'}`}

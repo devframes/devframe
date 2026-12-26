@@ -1,29 +1,25 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/vue/collapsible'
 
-const props = withDefaults(defineProps<{
+withDefaults(defineProps<{
   title: string
   description?: string
   defaultOpen?: boolean
 }>(), { defaultOpen: true })
-
-const open = ref(props.defaultOpen)
 </script>
 
 <template>
-  <!-- Collapsible folder-group header, mirroring Nuxt DevTools' NSectionBlock. -->
-  <div class="border-b border-base last:border-b-0">
-    <button
-      type="button"
-      class="flex w-full items-center gap-2 px-4 py-2 text-left hover:bg-active"
-      @click="open = !open"
+  <Collapsible :default-open="defaultOpen" class="border-b border-base last:border-b-0">
+    <CollapsibleTrigger
+      v-slot="{ state }"
+      class="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left outline-none hover:bg-active focus-visible:ring-2 focus-visible:ring-primary-500/40"
     >
-      <span class="i-ph-caret-right transition" :class="open ? 'rotate-90' : ''" />
+      <span class="i-ph-caret-right transition" :class="state.open ? 'rotate-90' : ''" aria-hidden="true" />
       <span class="text-sm font-mono">{{ title }}</span>
       <span v-if="description" class="op-fade text-xs">{{ description }}</span>
-    </button>
-    <div v-if="open" class="px-2 pb-2">
+    </CollapsibleTrigger>
+    <CollapsiblePanel class="px-2 pb-2">
       <slot />
-    </div>
-  </div>
+    </CollapsiblePanel>
+  </Collapsible>
 </template>

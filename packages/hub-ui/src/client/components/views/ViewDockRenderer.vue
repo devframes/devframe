@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DevframeDockEntry } from '@devframes/hub'
 import type { DocksContext } from '@devframes/hub/client'
-import ActionButton from '@antfu/design/components/Action/ActionButton.vue'
+import { Button } from '@ui-sdk/vue/button'
 import { onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { t } from '../../i18n'
 import { isDark } from '../../state/color-mode'
@@ -91,7 +91,7 @@ onUnmounted(() => {
       v-if="state === 'missing-renderer'"
       class="absolute inset-0 flex flex-col items-center justify-center gap-2 p6 text-center"
     >
-      <div class="i-ph:puzzle-piece-duotone text-3xl color-faint" />
+      <div class="i-ph:puzzle-piece-duotone text-3xl color-faint" aria-hidden="true" />
       <div class="text-sm color-muted">
         {{ t('renderer.missing', { type: entry.type }) }}
       </div>
@@ -104,16 +104,19 @@ onUnmounted(() => {
       v-else-if="state === 'load-error'"
       class="absolute inset-0 flex flex-col items-center justify-center gap-2 p6 text-center"
     >
-      <div class="i-ph:warning-duotone text-3xl color-faint" />
+      <div class="i-ph:warning-duotone text-3xl color-faint" aria-hidden="true" />
       <div class="text-sm color-muted">
         {{ t('renderer.failed', { type: entry.type }) }}
       </div>
       <div v-if="errorMessage" class="max-w-100 text-xs color-faint">
         {{ errorMessage }}
       </div>
-      <ActionButton class="mt-2" @click="mount()">
+      <Button
+        class="btn-action mt-2 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+        @click="mount()"
+      >
         {{ t('common.retry') }}
-      </ActionButton>
+      </Button>
     </div>
   </div>
 </template>
