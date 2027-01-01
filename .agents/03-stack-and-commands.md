@@ -17,7 +17,7 @@ pnpm install      # requires pnpm@11.x
 pnpm build        # tsdown
 pnpm dev          # tsdown --watch
 pnpm test         # pnpm build && vitest (api snapshot guards against stale dist)
-pnpm typecheck    # turbo run typecheck (per-package tsc --noEmit)
+pnpm typecheck    # root tsc --noEmit, then turbo run typecheck (per-package tsc --noEmit)
 pnpm lint --fix   # ESLint via @antfu/eslint-config
 pnpm knip         # unused files/dependencies/exports across every workspace
 pnpm start        # tsx src/index.ts
@@ -40,6 +40,8 @@ The `pnpm test` script intentionally runs `build` first so `tsnapi` snapshots co
 `pnpm typecheck` fans out through Turbo: every workspace package MUST own a `"typecheck": "tsc --noEmit"` script and its own `tsconfig.json` (extending `tsconfig.base.json` with an explicit `include`). Cross-package imports resolve to source through the `paths` aliases in `tsconfig.base.json`, so no prior build is needed. A new package under `packages/*` or `plugins/*` joins the fan-out the moment it ships that script - always add one so type errors can't be silently skipped.
 
 `scripts/verify-typecheck-coverage.ts` runs first and fails the command (and CI, which just runs `pnpm typecheck`) if any workspace package has a `tsconfig.json` but no `typecheck` script. A package that genuinely can't typecheck yet needs a documented exception in that script, not a missing script.
+
+The repository root checks its own files before the fan-out: `tsc -p tsconfig.json --noEmit`. The root `tsconfig.json` is a real project, not a placeholder. It covers the root-level config files (`alias.ts`, `bump.config.ts`, `playwright.config.ts`, `vitest.config.ts`), `scripts/`, `design/`, and `tests/`, with `"lib": ["esnext", "dom"]` and `"types": ["node"]`. Keep every new root-level TS file inside that `include`. Without a project, an editor checks the file in an inferred project, and Node type resolution then depends on the IDE. `tests/e2e/_support/floating-dock` stays excluded: its page script imports Vue single-file components, which plain `tsc` cannot resolve.
 
 ## Generated artifacts under `src/`
 
