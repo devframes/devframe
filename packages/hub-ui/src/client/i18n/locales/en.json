@@ -130,7 +130,7 @@
   "auth.otpDigit": "Digit {index} of {length}",
   "auth.authorize": "Authorize",
   "auth.authorizing": "Authorizing...",
-  "auth.reissue": "Re-issue one-time password",
+  "auth.reissue": "Re-issue code",
   "auth.magicLink": "You can also use the magic link to authorize automatically.",
   "auth.newCode": "A new code was printed in your terminal.",
   "auth.reissueFailed": "Could not request a new code. Please try again.",

@@ -130,7 +130,7 @@
   "auth.otpDigit": "Dígito {index} de {length}",
   "auth.authorize": "Autorizar",
   "auth.authorizing": "Autorizando...",
-  "auth.reissue": "Reemitir senha de uso único",
+  "auth.reissue": "Reemitir código",
   "auth.magicLink": "Você também pode usar o link mágico para autorizar automaticamente.",
   "auth.newCode": "Um novo código foi impresso no seu terminal.",
   "auth.reissueFailed": "Não foi possível solicitar um novo código. Tente novamente.",
