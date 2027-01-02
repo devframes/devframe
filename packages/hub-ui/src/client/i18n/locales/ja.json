@@ -130,7 +130,7 @@
   "auth.otpDigit": "{length} 桁中 {index} 桁目",
   "auth.authorize": "認証",
   "auth.authorizing": "認証中...",
-  "auth.reissue": "ワンタイムパスワードを再発行",
+  "auth.reissue": "コードを再発行",
   "auth.magicLink": "マジックリンクを使って自動的に認証することもできます。",
   "auth.newCode": "新しいコードがターミナルに表示されました。",
   "auth.reissueFailed": "新しいコードを要求できませんでした。もう一度お試しください。",

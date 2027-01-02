@@ -36,7 +36,7 @@
     "test:runtime:deno": "deno run -A --node-modules-dir=manual packages/devframe/test/runtime-smoke.ts",
     "test:ecosystem": "tsx scripts/ecosystem-ci.ts",
     "release": "bumpp -r",
-    "typecheck": "pnpm run verify:typecheck-coverage && turbo run typecheck",
+    "typecheck": "pnpm run verify:typecheck-coverage && tsc -p tsconfig.json --noEmit && turbo run typecheck",
     "verify:typecheck-coverage": "tsx scripts/verify-typecheck-coverage.ts",
     "prepare": "simple-git-hooks && skills sync -y && pnpm run build:css"
   },

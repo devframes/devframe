@@ -1,4 +1,9 @@
 {
   "extends": "./tsconfig.base.json",
-  "files": []
+  "compilerOptions": {
+    "lib": ["esnext", "dom"],
+    "types": ["node"]
+  },
+  "include": ["*.ts", "scripts", "design", "tests"],
+  "exclude": ["node_modules", "tests/e2e/_support/floating-dock"]
 }

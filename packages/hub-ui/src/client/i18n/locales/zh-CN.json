@@ -130,7 +130,7 @@
   "auth.otpDigit": "第 {index} 位，共 {length} 位",
   "auth.authorize": "授权",
   "auth.authorizing": "授权中...",
-  "auth.reissue": "重新发送一次性密码",
+  "auth.reissue": "重新发送验证码",
   "auth.magicLink": "你也可以使用魔法链接自动完成授权。",
   "auth.newCode": "新的验证码已打印在终端中。",
   "auth.reissueFailed": "无法请求新的验证码，请重试。",

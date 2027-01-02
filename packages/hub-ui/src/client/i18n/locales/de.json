@@ -130,7 +130,7 @@
   "auth.otpDigit": "Ziffer {index} von {length}",
   "auth.authorize": "Autorisieren",
   "auth.authorizing": "Autorisierung...",
-  "auth.reissue": "Einmalpasswort neu ausstellen",
+  "auth.reissue": "Code neu ausstellen",
   "auth.magicLink": "Du kannst auch den Magic Link verwenden, um dich automatisch zu autorisieren.",
   "auth.newCode": "Ein neuer Code wurde in deinem Terminal ausgegeben.",
   "auth.reissueFailed": "Es konnte kein neuer Code angefordert werden. Bitte versuche es erneut.",

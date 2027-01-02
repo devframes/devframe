@@ -130,7 +130,7 @@
   "auth.otpDigit": "第 {index} 位，共 {length} 位",
   "auth.authorize": "授權",
   "auth.authorizing": "授權中...",
-  "auth.reissue": "重新發送一次性密碼",
+  "auth.reissue": "重新發送驗證碼",
   "auth.magicLink": "你也可以使用魔法連結自動完成授權。",
   "auth.newCode": "新的驗證碼已列印在終端機中。",
   "auth.reissueFailed": "無法請求新的驗證碼，請重試。",

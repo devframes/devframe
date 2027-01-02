@@ -130,7 +130,7 @@
   "auth.otpDigit": "{length}자리 중 {index}번째",
   "auth.authorize": "인증",
   "auth.authorizing": "인증 중...",
-  "auth.reissue": "일회용 비밀번호 다시 발급",
+  "auth.reissue": "코드 다시 발급",
   "auth.magicLink": "매직 링크를 사용하여 자동으로 인증할 수도 있습니다.",
   "auth.newCode": "새 코드가 터미널에 출력되었습니다.",
   "auth.reissueFailed": "새 코드를 요청할 수 없습니다. 다시 시도하세요.",

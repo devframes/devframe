@@ -52,7 +52,7 @@ test.describe('a11y-messages playground (static hub build)', () => {
       )
       return hitTarget != null && button.contains(hitTarget)
         ? []
-        : [button.getAttribute('aria-label') ?? button.title ?? button.textContent?.trim()]
+        : [button.getAttribute('aria-label') ?? (button as HTMLElement).title ?? button.textContent?.trim()]
     }))).toEqual([])
 
     const critical = panel.getByRole('button', { name: /Critical issues/ })
