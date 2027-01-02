@@ -73,6 +73,9 @@
       "devframe/utils/events": [
         "./packages/devframe/src/utils/events.ts"
       ],
+      "devframe/utils/get-port": [
+        "./packages/devframe/src/utils/get-port.ts"
+      ],
       "devframe/utils/hash": [
         "./packages/devframe/src/utils/hash.ts"
       ],
