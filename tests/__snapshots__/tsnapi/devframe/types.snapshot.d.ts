@@ -282,6 +282,7 @@ export interface DevframeRpcServerFunctions {
     origin: string;
   }) => Promise<{
     authToken: string | null;
+    reason?: TempAuthExchangeFailure;
   }>;
   'anonymous:devframe:auth:request-code': (_: {
     ua: string;

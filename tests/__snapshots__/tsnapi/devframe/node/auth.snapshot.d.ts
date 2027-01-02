@@ -11,13 +11,17 @@ export interface DevframeAuthHandler {
 }
 // #endregion
 
+// #region Types
+export type TempAuthExchangeFailure = 'expired' | 'mismatch';
+// #endregion
+
 // #region Functions
 export declare function buildOtpAuthUrl(_: string, _?: string): string;
 export declare function describeUA(_: string): string;
 export declare function exchangeTempAuthCode(_: string, _: DevframeNodeRpcSession, _: {
   ua: string;
   origin: string;
-}, _: SharedState<InternalAnonymousAuthStorage>): string | null;
+}, _: SharedState<InternalAnonymousAuthStorage>, _?: (_: TempAuthExchangeFailure) => void): string | null;
 export declare function getTempAuthCode(): string;
 export declare function getTempAuthCodeInfo(): {
   code: string;
