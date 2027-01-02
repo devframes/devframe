@@ -1,6 +1,6 @@
 import process from 'node:process'
 import { defineConfig } from 'vitest/config'
-import { alias } from './alias'
+import { alias } from './alias.ts'
 
 // Unit tests boot real dev servers; keep them out of the user's global
 // devframe instance registry. Registry-specific tests re-enable it with
