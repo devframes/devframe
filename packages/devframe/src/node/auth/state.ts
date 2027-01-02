@@ -71,7 +71,7 @@ export function getTempAuthCode(): string {
 export function getTempAuthCodeInfo(): { code: string, expireAt: number } {
   ensureTempAuthCode()
   if (Date.now() > tempAuthCodeExpiresAt)
-    refreshTempAuthCode()
+    rotateExpiredTempAuthCode()
   return { code: tempAuthCode!, expireAt: tempAuthCodeExpiresAt }
 }
 
@@ -86,6 +86,19 @@ export function refreshTempAuthCode(): string {
   tempAuthCodeExpiresAt = Date.now() + TEMP_AUTH_CODE_TTL
   tempAuthFailedAttempts = 0
   return tempAuthCode
+}
+
+/**
+ * The last code rotated out because its TTL elapsed, kept so an exchange
+ * presenting it still reports `expired` instead of `mismatch`. The code is
+ * never redeemable again; the record only classifies the failure reason.
+ */
+let lastExpiredTempAuthCode: string | undefined
+
+/** Rotate out an expired code, keeping it for failure classification. */
+function rotateExpiredTempAuthCode(): void {
+  lastExpiredTempAuthCode = tempAuthCode
+  refreshTempAuthCode()
 }
 
 /**
@@ -131,8 +144,10 @@ export function verifyAuthToken(
 
 /**
  * Why a one-time code exchange failed: `expired` when the code's lifetime had
- * elapsed, `mismatch` when the typed code did not match. Lets callers tell the
- * two apart without changing {@link exchangeTempAuthCode}'s return contract.
+ * elapsed (including a code already rotated out for expiry before the
+ * exchange), `mismatch` when the typed code did not match. Lets callers tell
+ * the two apart without changing {@link exchangeTempAuthCode}'s return
+ * contract.
  */
 export type TempAuthExchangeFailure = 'expired' | 'mismatch'
 
@@ -161,12 +176,18 @@ export function exchangeTempAuthCode(
 
   // Expired code: rotate so a stale code can never be redeemed.
   if (Date.now() > tempAuthCodeExpiresAt) {
-    refreshTempAuthCode()
+    rotateExpiredTempAuthCode()
     onFailure?.('expired')
     return null
   }
 
   if (!timingSafeEqual(code, currentTempAuthCode)) {
+    // A code rotated out for expiry reports expired, not a wrong guess, and
+    // does not count toward the attempt cap.
+    if (lastExpiredTempAuthCode !== undefined && timingSafeEqual(code, lastExpiredTempAuthCode)) {
+      onFailure?.('expired')
+      return null
+    }
     tempAuthFailedAttempts += 1
     // Too many wrong guesses, so invalidate this code entirely.
     if (tempAuthFailedAttempts >= TEMP_AUTH_MAX_ATTEMPTS)

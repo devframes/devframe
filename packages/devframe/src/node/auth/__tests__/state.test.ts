@@ -8,6 +8,7 @@ import { createStorage } from '../../storage'
 import {
   exchangeTempAuthCode,
   getTempAuthCode,
+  getTempAuthCodeInfo,
   refreshTempAuthCode,
   verifyAuthToken,
 } from '../state'
@@ -103,6 +104,38 @@ describe('exchangeTempAuthCode', () => {
       onFailure.mockClear()
       expect(exchangeTempAuthCode(stale, makeSession(), INFO, storage, onFailure)).toBeNull()
       expect(onFailure).toHaveBeenCalledWith('expired')
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('still reports expired for a code rotated out on expiry before the exchange', () => {
+    vi.useFakeTimers()
+    try {
+      refreshTempAuthCode()
+      const stale = getTempAuthCode()
+      vi.advanceTimersByTime(5 * 60_000 + 1) // past TEMP_AUTH_CODE_TTL
+
+      // The auth view's mount-time requestAuthCode() rotates the expired code.
+      getTempAuthCodeInfo()
+      const fresh = getTempAuthCode()
+      expect(fresh).not.toBe(stale)
+
+      // Reporting the old code as expired must not count toward the attempt cap.
+      const storage = makeStorage()
+      const onFailure = vi.fn()
+      for (let i = 0; i < 5; i++) {
+        onFailure.mockClear()
+        expect(exchangeTempAuthCode(stale, makeSession(), INFO, storage, onFailure)).toBeNull()
+        expect(onFailure).toHaveBeenCalledWith('expired')
+      }
+      expect(getTempAuthCode()).toBe(fresh)
+
+      const wrong = ['000000', '111111', '222222'].find(c => c !== fresh && c !== stale)!
+      onFailure.mockClear()
+      expect(exchangeTempAuthCode(wrong, makeSession(), INFO, storage, onFailure)).toBeNull()
+      expect(onFailure).toHaveBeenCalledWith('mismatch')
     }
     finally {
       vi.useRealTimers()

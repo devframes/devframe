@@ -251,6 +251,33 @@ describe('recipes/interactive-auth', () => {
     }
   })
 
+  it('reports expired when a mount-time request-code rotates the expired code before the exchange', async () => {
+    const { server, host, port } = await startAuthenticatedServer()
+
+    try {
+      const client = connectClient(host, port)
+      const code = getTempAuthCode()
+
+      // Jump past the code's TTL; the round-trip still runs on real timers.
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        vi.setSystemTime(Date.now() + 5 * 60_000 + 1)
+        await client.$call('anonymous:devframe:auth:request-code', { ua: 'test', origin: 'http://localhost' })
+        expect(getTempAuthCode()).not.toBe(code)
+        await expect(client.$call('anonymous:devframe:auth:exchange', { code, ua: 'test', origin: 'http://localhost' }))
+          .resolves
+          .toEqual({ authToken: null, reason: 'expired' })
+      }
+      finally {
+        vi.useRealTimers()
+      }
+      client.$close()
+    }
+    finally {
+      await server.close()
+    }
+  })
+
   it('preserves trust established by the host before the client handshake', async () => {
     const { server, host, port } = await startAuthenticatedServer([], true)
 
