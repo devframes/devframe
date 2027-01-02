@@ -143,11 +143,12 @@ export function verifyAuthToken(
 }
 
 /**
- * Why a one-time code exchange failed: `expired` when the code's lifetime had
- * elapsed (including a code already rotated out for expiry before the
- * exchange), `mismatch` when the typed code did not match. Lets callers tell
- * the two apart without changing {@link exchangeTempAuthCode}'s return
- * contract.
+ * Why one exchange attempt failed. `expired` means the code lifetime
+ * elapsed, so no typed code can succeed until the user requests a new one.
+ * This covers the current code past its lifetime, and a code that an
+ * earlier rotation replaced. `mismatch` means the current code was still
+ * valid, but the typed code matched no code. Lets callers tell the two
+ * apart without changing {@link exchangeTempAuthCode}'s return contract.
  */
 export type TempAuthExchangeFailure = 'expired' | 'mismatch'
 
@@ -174,7 +175,10 @@ export function exchangeTempAuthCode(
 ): string | null {
   const currentTempAuthCode = ensureTempAuthCode()
 
-  // Expired code: rotate so a stale code can never be redeemed.
+  // The code lifetime elapsed, so no typed code can succeed until the user
+  // requests a new one. Report `expired` for any input: the reason describes
+  // the blocked exchange, not the typed input. Rotate so a stale code can
+  // never be redeemed.
   if (Date.now() > tempAuthCodeExpiresAt) {
     rotateExpiredTempAuthCode()
     onFailure?.('expired')
@@ -182,7 +186,7 @@ export function exchangeTempAuthCode(
   }
 
   if (!timingSafeEqual(code, currentTempAuthCode)) {
-    // A code rotated out for expiry reports expired, not a wrong guess, and
+    // A code that an earlier rotation replaced still reports expired. It
     // does not count toward the attempt cap.
     if (lastExpiredTempAuthCode !== undefined && timingSafeEqual(code, lastExpiredTempAuthCode)) {
       onFailure?.('expired')

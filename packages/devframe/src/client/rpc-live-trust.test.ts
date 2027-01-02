@@ -5,11 +5,18 @@ import { createEventEmitter } from 'devframe/utils/events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createLiveRpcClientMode } from './rpc-live'
 
+const rpcCall = vi.hoisted(() => vi.fn())
+
 vi.mock('devframe/rpc/client', () => ({
   createRpcClient: () => ({
-    $call: vi.fn(async () => ({ isTrusted: true })),
+    $call: rpcCall,
   }),
 }))
+
+// Default: any call reports a trusted connection, as the token flow does.
+beforeEach(() => {
+  rpcCall.mockImplementation(async () => ({ isTrusted: true }))
+})
 
 function createMode() {
   const clientRpc: DevframeClientRpcHost = new RpcFunctionsCollectorBase<DevframeRpcClientFunctions, DevframeRpcContext>({ rpc: undefined! })
@@ -72,5 +79,50 @@ describe('trust deadline cleanup', () => {
     expect(vi.getTimerCount()).toBe(0)
     await mode.requestTrustWithToken('test-token')
     await expect(unlimited).resolves.toBe(true)
+  })
+})
+
+describe('lastAuthCodeFailure', () => {
+  beforeEach(() => {
+    vi.stubGlobal('navigator', { userAgent: 'test' })
+    vi.stubGlobal('location', { origin: 'http://localhost' })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('forwards the reason the server reports for a failed exchange', async () => {
+    const results = [
+      { authToken: null, reason: 'expired' },
+      { authToken: null, reason: 'mismatch' },
+    ]
+    rpcCall.mockImplementation(async () => results.shift())
+    const mode = createMode()
+    await mode.requestTrustWithCode('000000')
+    expect(mode.lastAuthCodeFailure).toBe('expired')
+    await mode.requestTrustWithCode('111111')
+    expect(mode.lastAuthCodeFailure).toBe('mismatch')
+  })
+
+  it('falls back to mismatch when an older server omits reason', async () => {
+    rpcCall.mockImplementation(async () => ({ authToken: null }))
+    const mode = createMode()
+    await mode.requestTrustWithCode('123456')
+    expect(mode.lastAuthCodeFailure).toBe('mismatch')
+  })
+
+  it('clears the failure after a successful exchange', async () => {
+    let trusted = false
+    rpcCall.mockImplementation(async () => trusted
+      ? { authToken: 'token' }
+      : { authToken: null, reason: 'expired' })
+    const mode = createMode()
+    await mode.requestTrustWithCode('000000')
+    expect(mode.lastAuthCodeFailure).toBe('expired')
+    trusted = true
+    const token = await mode.requestTrustWithCode('123456')
+    expect(token).toBe('token')
+    expect(mode.lastAuthCodeFailure).toBe(null)
   })
 })

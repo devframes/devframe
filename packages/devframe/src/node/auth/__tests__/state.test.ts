@@ -141,6 +141,37 @@ describe('exchangeTempAuthCode', () => {
       vi.useRealTimers()
     }
   })
+
+  it('reports expired for any input once the code lifetime elapsed', () => {
+    vi.useFakeTimers()
+    try {
+      refreshTempAuthCode()
+      const stale = getTempAuthCode()
+      vi.advanceTimersByTime(5 * 60_000 + 1) // past TEMP_AUTH_CODE_TTL
+
+      // The window is dead, so even an input that never matched reports
+      // expired. Only a re-issue can succeed, and the message must say so.
+      const wrong = ['000000', '111111', '222222'].find(c => c !== stale)!
+      const storage = makeStorage()
+      const onFailure = vi.fn()
+      expect(exchangeTempAuthCode(wrong, makeSession(), INFO, storage, onFailure)).toBeNull()
+      expect(onFailure).toHaveBeenCalledWith('expired')
+
+      // The rotation above opened a live window, so the same wrong input is
+      // now a mismatch.
+      onFailure.mockClear()
+      expect(exchangeTempAuthCode(wrong, makeSession(), INFO, storage, onFailure)).toBeNull()
+      expect(onFailure).toHaveBeenCalledWith('mismatch')
+
+      // The code that expired still reports expired after the rotation.
+      onFailure.mockClear()
+      expect(exchangeTempAuthCode(stale, makeSession(), INFO, storage, onFailure)).toBeNull()
+      expect(onFailure).toHaveBeenCalledWith('expired')
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('verifyAuthToken', () => {
