@@ -76,6 +76,38 @@ describe('exchangeTempAuthCode', () => {
       vi.useRealTimers()
     }
   })
+
+  it('reports why an exchange failed through onFailure', () => {
+    const storage = makeStorage()
+    const onFailure = vi.fn()
+    const code = getTempAuthCode()
+    const wrong = code === '000000'
+      ? '111111'
+      : '000000'
+
+    // Wrong code -> mismatch
+    expect(exchangeTempAuthCode(wrong, makeSession(), INFO, storage, onFailure)).toBeNull()
+    expect(onFailure).toHaveBeenCalledWith('mismatch')
+
+    // Valid code -> success, no failure reported
+    onFailure.mockClear()
+    expect(exchangeTempAuthCode(code, makeSession(), INFO, storage, onFailure)).toBeTruthy()
+    expect(onFailure).not.toHaveBeenCalled()
+
+    // Expired code -> expired
+    vi.useFakeTimers()
+    try {
+      refreshTempAuthCode()
+      const stale = getTempAuthCode()
+      vi.advanceTimersByTime(5 * 60_000 + 1) // past TEMP_AUTH_CODE_TTL
+      onFailure.mockClear()
+      expect(exchangeTempAuthCode(stale, makeSession(), INFO, storage, onFailure)).toBeNull()
+      expect(onFailure).toHaveBeenCalledWith('expired')
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('verifyAuthToken', () => {

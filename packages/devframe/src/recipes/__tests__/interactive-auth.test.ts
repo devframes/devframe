@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { createRpcClient } from 'devframe/rpc/client'
 import { createWsRpcChannel } from 'devframe/rpc/transports/ws-client'
 import { getPort } from 'get-port-please'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { serveTestContext } from '../../../../../tests/helpers/serve-test-context'
 import { getTempAuthCode } from '../../node/auth/state'
 import { createHostContext } from '../../node/context'
@@ -204,6 +204,46 @@ describe('recipes/interactive-auth', () => {
       expect(trusted.map(info => info.authToken)).toEqual([authToken])
       // Printing is on-demand only (view mount / re-issue / printBanner()).
       expect(banners).toHaveLength(0)
+      client.$close()
+    }
+    finally {
+      await server.close()
+    }
+  })
+
+  it('returns an exchange failure reason, telling an expired code apart from a wrong one', async () => {
+    const { server, host, port } = await startAuthenticatedServer()
+
+    try {
+      const client = connectClient(host, port)
+
+      const code = getTempAuthCode()
+      const wrong = code === '000000'
+        ? '111111'
+        : '000000'
+      await expect(client.$call('anonymous:devframe:auth:exchange', { code: wrong, ua: 'test', origin: 'http://localhost' }))
+        .resolves
+        .toEqual({ authToken: null, reason: 'mismatch' })
+
+      // Jump past the code's TTL; the round-trip still runs on real timers.
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        vi.setSystemTime(Date.now() + 5 * 60_000 + 1)
+        await expect(client.$call('anonymous:devframe:auth:exchange', { code, ua: 'test', origin: 'http://localhost' }))
+          .resolves
+          .toEqual({ authToken: null, reason: 'expired' })
+      }
+      finally {
+        vi.useRealTimers()
+      }
+
+      // The expiry rotated the code, so the fresh one still exchanges.
+      const fresh = getTempAuthCode()
+      await expect(client.$call('anonymous:devframe:auth:exchange', { code: fresh, ua: 'test', origin: 'http://localhost' }))
+        .resolves
+        .toMatchObject({
+          authToken: expect.any(String),
+        })
       client.$close()
     }
     finally {

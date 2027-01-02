@@ -188,6 +188,16 @@ export interface DevframeRpcClient {
   requestTrustWithCode: (code: string) => Promise<boolean>
 
   /**
+   * Why the most recent {@link DevframeRpcClient.requestTrustWithCode} call
+   * failed: `'expired'` when the code's lifetime had elapsed, `'mismatch'`
+   * when the code did not match. `null` once an exchange has succeeded (or
+   * before any ran). Absent on backends that cannot exchange codes at all
+   * (e.g. `static`). Auth UIs use it to prompt a re-issue on `'expired'`
+   * instead of a blind retry.
+   */
+  readonly lastAuthCodeFailure?: import('../node/auth/state').TempAuthExchangeFailure | null
+
+  /**
    * Ask the server to print its one-time code banner in the terminal, e.g.
    * when a custom auth UI is shown. Pass `reissue: true` to rotate the code
    * first (a "re-issue" button), guaranteeing a freshly-valid code; without
@@ -281,6 +291,8 @@ export interface DevframeRpcClientMode {
    * token on success (for the caller to persist), or `null` on failure.
    */
   requestTrustWithCode: (code: string) => Promise<string | null>
+  /** See {@link DevframeRpcClient.lastAuthCodeFailure}. */
+  readonly lastAuthCodeFailure?: import('../node/auth/state').TempAuthExchangeFailure | null
   requestAuthCode: DevframeRpcClient['requestAuthCode']
   call: DevframeRpcClient['call']
   callEvent: DevframeRpcClient['callEvent']
@@ -564,6 +576,9 @@ export async function getDevframeRpcClient(
       }
       catch {}
       return true
+    },
+    get lastAuthCodeFailure() {
+      return mode.lastAuthCodeFailure ?? null
     },
     requestAuthCode: options => mode.requestAuthCode(options),
     call: gateOnBootstrapAuth(mode.call),

@@ -130,11 +130,20 @@ export function verifyAuthToken(
 }
 
 /**
+ * Why a one-time code exchange failed: `expired` when the code's lifetime had
+ * elapsed, `mismatch` when the typed code did not match. Lets callers tell the
+ * two apart without changing {@link exchangeTempAuthCode}'s return contract.
+ */
+export type TempAuthExchangeFailure = 'expired' | 'mismatch'
+
+/**
  * Exchange a one-time authentication code for a fresh, node-issued bearer token.
  *
  * On success this mints a high-entropy token, records it in the trusted store,
  * marks the calling session trusted, rotates the code, and returns the token
- * for the client to persist. Returns `null` on any failure.
+ * for the client to persist. Returns `null` on any failure and reports why
+ * through `onFailure`, so the exchange RPC handler can tell an expired code
+ * apart from a wrong one.
  *
  * Because the code is short and human-typed, verification is hardened against
  * brute force: it enforces a time-to-live, compares in constant time, and
@@ -146,12 +155,14 @@ export function exchangeTempAuthCode(
   session: DevframeNodeRpcSession,
   info: { ua: string, origin: string },
   storage: SharedState<InternalAnonymousAuthStorage>,
+  onFailure?: (reason: TempAuthExchangeFailure) => void,
 ): string | null {
   const currentTempAuthCode = ensureTempAuthCode()
 
   // Expired code: rotate so a stale code can never be redeemed.
   if (Date.now() > tempAuthCodeExpiresAt) {
     refreshTempAuthCode()
+    onFailure?.('expired')
     return null
   }
 
@@ -160,6 +171,7 @@ export function exchangeTempAuthCode(
     // Too many wrong guesses, so invalidate this code entirely.
     if (tempAuthFailedAttempts >= TEMP_AUTH_MAX_ATTEMPTS)
       refreshTempAuthCode()
+    onFailure?.('mismatch')
     return null
   }
 

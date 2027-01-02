@@ -135,6 +135,7 @@
   "auth.newCode": "Um novo código foi impresso no seu terminal.",
   "auth.reissueFailed": "Não foi possível solicitar um novo código. Tente novamente.",
   "auth.mismatch": "Esse código não corresponde. Verifique seu terminal e tente novamente.",
+  "auth.expired": "Esse código expirou. Reemita a senha de uso único para obter um novo código.",
   "auth.failed": "Algo deu errado durante a autorização. Tente novamente.",
   "auth.connectionTitle": "Falha na conexão",
   "auth.connectionBody": "A página não conseguiu abrir a conexão com o servidor, então nenhum código de autorização foi impresso. Verifique o console do navegador, a Content-Security-Policy (connect-src) da página, qualquer proxy reverso e os logs do servidor.",

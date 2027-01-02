@@ -135,6 +135,7 @@
   "auth.newCode": "新的验证码已打印在终端中。",
   "auth.reissueFailed": "无法请求新的验证码，请重试。",
   "auth.mismatch": "验证码不匹配。请查看终端后重试。",
+  "auth.expired": "验证码已过期。请点击「重新发送一次性密码」获取新验证码。",
   "auth.failed": "授权时出现问题，请重试。",
   "auth.connectionTitle": "连接失败",
   "auth.connectionBody": "页面无法与服务器建立连接，因此没有打印授权码。请检查浏览器控制台、页面的 Content-Security-Policy (connect-src)、反向代理以及服务器日志。",

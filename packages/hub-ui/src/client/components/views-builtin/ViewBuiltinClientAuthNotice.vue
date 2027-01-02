@@ -99,7 +99,10 @@ async function submit() {
   try {
     const ok = await props.context.rpc.requestTrustWithCode(value)
     if (!ok) {
-      error.value = t('auth.mismatch')
+      // An expired code needs a re-issue, not a retry. Say so explicitly.
+      error.value = props.context.rpc.lastAuthCodeFailure === 'expired'
+        ? t('auth.expired')
+        : t('auth.mismatch')
       skipErrorClear = true
       code.value = ''
       otp.value?.focus()
