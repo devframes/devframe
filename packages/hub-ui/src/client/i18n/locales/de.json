@@ -135,7 +135,7 @@
   "auth.newCode": "Ein neuer Code wurde in deinem Terminal ausgegeben.",
   "auth.reissueFailed": "Es konnte kein neuer Code angefordert werden. Bitte versuche es erneut.",
   "auth.mismatch": "Dieser Code stimmt nicht. Prüfe dein Terminal und versuche es erneut.",
-  "auth.expired": "Dieser Code ist abgelaufen. Stelle ein Einmalpasswort neu aus, um einen neuen Code zu erhalten.",
+  "auth.expired": "Dieser Code ist abgelaufen. Stelle einen neuen Code aus.",
   "auth.failed": "Bei der Autorisierung ist ein Fehler aufgetreten. Bitte versuche es erneut.",
   "auth.connectionTitle": "Verbindung fehlgeschlagen",
   "auth.connectionBody": "Die Seite konnte keine Verbindung zum Server herstellen, daher wurde kein Autorisierungscode ausgegeben. Prüfe die Browser-Konsole, die Content-Security-Policy (connect-src) der Seite, einen Reverse-Proxy und die Server-Logs.",

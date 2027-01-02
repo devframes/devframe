@@ -135,7 +135,7 @@
   "auth.newCode": "新的驗證碼已列印在終端機中。",
   "auth.reissueFailed": "無法請求新的驗證碼，請重試。",
   "auth.mismatch": "驗證碼不符。請查看終端機後重試。",
-  "auth.expired": "驗證碼已過期。請點擊「重新發送一次性密碼」取得新驗證碼。",
+  "auth.expired": "驗證碼已過期。請點擊「重新發送驗證碼」取得新驗證碼。",
   "auth.failed": "授權時發生問題，請重試。",
   "auth.connectionTitle": "連線失敗",
   "auth.connectionBody": "頁面無法與伺服器建立連線，因此沒有輸出授權碼。請檢查瀏覽器主控台、頁面的 Content-Security-Policy (connect-src)、反向代理以及伺服器日誌。",

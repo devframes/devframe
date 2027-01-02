@@ -135,7 +135,7 @@
   "auth.newCode": "Un nouveau code a été affiché dans votre terminal.",
   "auth.reissueFailed": "Impossible de demander un nouveau code. Veuillez réessayer.",
   "auth.mismatch": "Ce code ne correspond pas. Vérifiez votre terminal et réessayez.",
-  "auth.expired": "Ce code a expiré. Renvoyez un mot de passe à usage unique pour obtenir un nouveau code.",
+  "auth.expired": "Ce code a expiré. Renvoyez le code pour en obtenir un nouveau.",
   "auth.failed": "Une erreur s'est produite lors de l'autorisation. Veuillez réessayer.",
   "auth.connectionTitle": "Échec de la connexion",
   "auth.connectionBody": "La page n'a pas pu ouvrir sa connexion au serveur, aucun code d'autorisation n'a donc été affiché. Vérifiez la console du navigateur, la Content-Security-Policy (connect-src) de la page, tout proxy inverse et les journaux du serveur.",
