@@ -135,6 +135,7 @@
   "auth.newCode": "A new code was printed in your terminal.",
   "auth.reissueFailed": "Could not request a new code. Please try again.",
   "auth.mismatch": "That code didn't match. Check your terminal and try again.",
+  "auth.expired": "That code has expired. Re-issue the code to get a new one.",
   "auth.failed": "Something went wrong while authorizing. Please try again.",
   "auth.connectionTitle": "Connection failed",
   "auth.connectionBody": "The page could not open its connection to the server, so no authorization code was printed. Check the browser console, the page's Content-Security-Policy (connect-src), any reverse proxy, and the server logs.",

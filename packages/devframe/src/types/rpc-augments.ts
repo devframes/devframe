@@ -27,7 +27,7 @@ export interface DevframeRpcServerFunctions {
   /** Authenticate with a stored bearer token (`anonymous:` allows pre-trust calls). @internal */
   'anonymous:devframe:auth': (params: { authToken: string, ua: string, origin: string }) => Promise<{ isTrusted: boolean }>
   /** Exchange a one-time code for a node-issued bearer token (`anonymous:` allows pre-trust calls). @internal */
-  'anonymous:devframe:auth:exchange': (params: { code: string, ua: string, origin: string }) => Promise<{ authToken: string | null }>
+  'anonymous:devframe:auth:exchange': (params: { code: string, ua: string, origin: string }) => Promise<{ authToken: string | null, reason?: import('../node/auth/state').TempAuthExchangeFailure }>
   /** Request server auth banner print (`reissue: true` rotates code first). @internal */
   'anonymous:devframe:auth:request-code': (params: { ua: string, origin: string, reissue?: boolean }) => Promise<void>
   /** Self-revoke the caller's bearer token (requires trusted session). @internal */

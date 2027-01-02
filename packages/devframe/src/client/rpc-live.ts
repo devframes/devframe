@@ -1,5 +1,6 @@
 import type { ChannelOptions } from 'birpc'
 import type { ConnectionMeta, DevframeRpcClientFunctions, DevframeRpcServerFunctions, EventEmitter } from 'devframe/types'
+import type { TempAuthExchangeFailure } from '../node/auth/state'
 import type { DevframeConnectionStatus } from './connection'
 import type { DevframeClientRpcHost, DevframeRpcClientMode, DevframeRpcClientOptions, RpcClientEvents } from './rpc'
 import { createRpcClient } from 'devframe/rpc/client'
@@ -184,6 +185,7 @@ export function createLiveRpcClientMode(
   })
 
   let currentAuthToken: string | undefined = authToken
+  let lastAuthCodeFailure: TempAuthExchangeFailure | null = null
 
   async function requestTrustWithToken(token: string) {
     currentAuthToken = token
@@ -227,6 +229,11 @@ export function createLiveRpcClientMode(
     })
 
     const token = result?.authToken ?? null
+    // `reason` arrived with the expired/mismatch split; an older server omits
+    // it, so fall back to 'mismatch' (the historic behavior).
+    lastAuthCodeFailure = token
+      ? null
+      : (result?.reason ?? 'mismatch')
     if (token) {
       currentAuthToken = token
       isTrusted = true
@@ -292,6 +299,9 @@ export function createLiveRpcClientMode(
     },
     get connectionError() {
       return connectionError
+    },
+    get lastAuthCodeFailure() {
+      return lastAuthCodeFailure
     },
     requestTrust,
     requestTrustWithToken,

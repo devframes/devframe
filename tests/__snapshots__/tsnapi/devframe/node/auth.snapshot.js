@@ -4,7 +4,7 @@
 // #region Functions
 export function buildOtpAuthUrl(_, _) {}
 export function describeUA(_) {}
-export function exchangeTempAuthCode(_, _, _, _) {}
+export function exchangeTempAuthCode(_, _, _, _, _) {}
 export function getTempAuthCode() {}
 export function getTempAuthCodeInfo() {}
 export function refreshTempAuthCode() {}

@@ -19,6 +19,7 @@ export interface DevframeRpcClient {
   requestTrust: () => Promise<boolean>;
   requestTrustWithToken: (_: string) => Promise<boolean>;
   requestTrustWithCode: (_: string) => Promise<boolean>;
+  readonly lastAuthCodeFailure?: TempAuthExchangeFailure | null;
   requestAuthCode: (_?: {
     reissue?: boolean;
   }) => Promise<void>;
@@ -45,6 +46,7 @@ export interface DevframeRpcClientMode {
   requestTrust: DevframeRpcClient['requestTrust'];
   requestTrustWithToken: DevframeRpcClient['requestTrustWithToken'];
   requestTrustWithCode: (_: string) => Promise<string | null>;
+  readonly lastAuthCodeFailure?: TempAuthExchangeFailure | null;
   requestAuthCode: DevframeRpcClient['requestAuthCode'];
   call: DevframeRpcClient['call'];
   callEvent: DevframeRpcClient['callEvent'];

@@ -1,6 +1,7 @@
 import type { DevframeNodeContext, DevframeNodeRpcSession } from 'devframe/types'
 import type { ColorFn } from 'devframe/utils/colors'
 import type { DevframeAuthHandler } from '../node/auth'
+import type { TempAuthExchangeFailure } from '../node/auth/state'
 import { colors } from 'devframe/utils/colors'
 import { s } from 'devframe/utils/simple-schema'
 import { DEVFRAME_AUTH_TOKEN_QUERY_PARAM, isAnonymousRpcMethod } from '../constants'
@@ -229,15 +230,22 @@ export function createInteractiveAuth(
     ],
     returns: s.object({
       authToken: s.nullable(s.string()),
+      // Why the exchange failed (`expired` code vs `mismatch`), so the client
+      // can prompt a re-issue instead of a blind retry. Absent on success and
+      // when the caller has no session.
+      reason: s.optional(s.picklist(['expired', 'mismatch'])),
     }),
     handler(params) {
       const session = context.rpc.getCurrentRpcSession()
       if (!session)
         return { authToken: null }
-      const authToken = exchangeTempAuthCode(params.code, session, params, storage)
+      let reason: TempAuthExchangeFailure | undefined
+      const authToken = exchangeTempAuthCode(params.code, session, params, storage, (r) => {
+        reason = r
+      })
       if (authToken)
         options.onTrusted?.({ session, authToken })
-      return { authToken }
+      return { authToken, reason }
     },
   })
 

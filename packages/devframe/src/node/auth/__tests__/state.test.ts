@@ -8,6 +8,7 @@ import { createStorage } from '../../storage'
 import {
   exchangeTempAuthCode,
   getTempAuthCode,
+  getTempAuthCodeInfo,
   refreshTempAuthCode,
   verifyAuthToken,
 } from '../state'
@@ -71,6 +72,101 @@ describe('exchangeTempAuthCode', () => {
       const storage = makeStorage()
       expect(exchangeTempAuthCode(code, makeSession(), INFO, storage)).toBeNull()
       expect(getTempAuthCode()).not.toBe(code)
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('reports why an exchange failed through onFailure', () => {
+    const storage = makeStorage()
+    const onFailure = vi.fn()
+    const code = getTempAuthCode()
+    const wrong = code === '000000'
+      ? '111111'
+      : '000000'
+
+    // Wrong code -> mismatch
+    expect(exchangeTempAuthCode(wrong, makeSession(), INFO, storage, onFailure)).toBeNull()
+    expect(onFailure).toHaveBeenCalledWith('mismatch')
+
+    // Valid code -> success, no failure reported
+    onFailure.mockClear()
+    expect(exchangeTempAuthCode(code, makeSession(), INFO, storage, onFailure)).toBeTruthy()
+    expect(onFailure).not.toHaveBeenCalled()
+
+    // Expired code -> expired
+    vi.useFakeTimers()
+    try {
+      refreshTempAuthCode()
+      const stale = getTempAuthCode()
+      vi.advanceTimersByTime(5 * 60_000 + 1) // past TEMP_AUTH_CODE_TTL
+      onFailure.mockClear()
+      expect(exchangeTempAuthCode(stale, makeSession(), INFO, storage, onFailure)).toBeNull()
+      expect(onFailure).toHaveBeenCalledWith('expired')
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('still reports expired for a code rotated out on expiry before the exchange', () => {
+    vi.useFakeTimers()
+    try {
+      refreshTempAuthCode()
+      const stale = getTempAuthCode()
+      vi.advanceTimersByTime(5 * 60_000 + 1) // past TEMP_AUTH_CODE_TTL
+
+      // The auth view's mount-time requestAuthCode() rotates the expired code.
+      getTempAuthCodeInfo()
+      const fresh = getTempAuthCode()
+      expect(fresh).not.toBe(stale)
+
+      // Reporting the old code as expired must not count toward the attempt cap.
+      const storage = makeStorage()
+      const onFailure = vi.fn()
+      for (let i = 0; i < 5; i++) {
+        onFailure.mockClear()
+        expect(exchangeTempAuthCode(stale, makeSession(), INFO, storage, onFailure)).toBeNull()
+        expect(onFailure).toHaveBeenCalledWith('expired')
+      }
+      expect(getTempAuthCode()).toBe(fresh)
+
+      const wrong = ['000000', '111111', '222222'].find(c => c !== fresh && c !== stale)!
+      onFailure.mockClear()
+      expect(exchangeTempAuthCode(wrong, makeSession(), INFO, storage, onFailure)).toBeNull()
+      expect(onFailure).toHaveBeenCalledWith('mismatch')
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('reports expired for any input once the code lifetime elapsed', () => {
+    vi.useFakeTimers()
+    try {
+      refreshTempAuthCode()
+      const stale = getTempAuthCode()
+      vi.advanceTimersByTime(5 * 60_000 + 1) // past TEMP_AUTH_CODE_TTL
+
+      // The window is dead, so even an input that never matched reports
+      // expired. Only a re-issue can succeed, and the message must say so.
+      const wrong = ['000000', '111111', '222222'].find(c => c !== stale)!
+      const storage = makeStorage()
+      const onFailure = vi.fn()
+      expect(exchangeTempAuthCode(wrong, makeSession(), INFO, storage, onFailure)).toBeNull()
+      expect(onFailure).toHaveBeenCalledWith('expired')
+
+      // The rotation above opened a live window, so the same wrong input is
+      // now a mismatch.
+      onFailure.mockClear()
+      expect(exchangeTempAuthCode(wrong, makeSession(), INFO, storage, onFailure)).toBeNull()
+      expect(onFailure).toHaveBeenCalledWith('mismatch')
+
+      // The code that expired still reports expired after the rotation.
+      onFailure.mockClear()
+      expect(exchangeTempAuthCode(stale, makeSession(), INFO, storage, onFailure)).toBeNull()
+      expect(onFailure).toHaveBeenCalledWith('expired')
     }
     finally {
       vi.useRealTimers()
