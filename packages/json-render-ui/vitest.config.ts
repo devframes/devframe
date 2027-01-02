@@ -1,6 +1,6 @@
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vitest/config'
-import { alias } from '../../alias'
+import { alias } from '../../alias.ts'
 
 /**
  * The component graph imports `@antfu/design` `.vue` SFCs, so tests need the Vue
